@@ -44,6 +44,13 @@ Deno.serve(async (req) => {
   }
   const redirectTo = typeof body.redirectTo === 'string' ? body.redirectTo : undefined;
 
+  const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+  // An already-open copy of the previous site still sends full_name; the database splits it.
+  const names = body.full_name !== undefined
+    ? { full_name: text(body.full_name) }
+    : { first_name: text(body.first_name), last_name: text(body.last_name) };
+  const namesOk = Object.values(names).every(Boolean);
+
   async function applyProfile(userId: string) {
     const role = ROLES.includes(body.role as string) ? (body.role as string) : 'user';
     let supervisorId = typeof body.supervisor_id === 'string' && body.supervisor_id ? body.supervisor_id : null;
@@ -53,7 +60,7 @@ Deno.serve(async (req) => {
     }
     const { error } = await admin
       .from('profiles')
-      .update({ full_name: String(body.full_name ?? '').trim(), role, supervisor_id: supervisorId })
+      .update({ ...names, role, supervisor_id: supervisorId })
       .eq('id', userId);
     if (error) throw error;
   }
@@ -62,8 +69,9 @@ Deno.serve(async (req) => {
     switch (body.action) {
       case 'invite': {
         if (!emailOk(body.email)) return fail(400, 'Enter a valid email address.');
+        if (!namesOk) return fail(400, 'Enter both a first and a last name.');
         const { data, error } = await admin.auth.admin.inviteUserByEmail(body.email.toLowerCase(), {
-          data: { full_name: String(body.full_name ?? '').trim() },
+          data: names,
           redirectTo,
         });
         if (error) return fail(400, error.message);
@@ -72,6 +80,7 @@ Deno.serve(async (req) => {
       }
       case 'create': {
         if (!emailOk(body.email)) return fail(400, 'Enter a valid email address.');
+        if (!namesOk) return fail(400, 'Enter both a first and a last name.');
         if (!passwordOk(body.password)) {
           return fail(400, 'Password needs 8+ characters with at least one lowercase letter, one uppercase letter and one number.');
         }
@@ -79,7 +88,7 @@ Deno.serve(async (req) => {
           email: body.email.toLowerCase(),
           password: body.password,
           email_confirm: true,
-          user_metadata: { full_name: String(body.full_name ?? '').trim(), must_change_password: true },
+          user_metadata: { ...names, must_change_password: true },
         });
         if (error) return fail(400, error.message);
         await applyProfile(data.user.id);

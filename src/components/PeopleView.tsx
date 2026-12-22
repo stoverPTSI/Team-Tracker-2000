@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { callAdminFunction, siteUrl, supabase } from '../lib/supabase';
 import { formatRange, todayISO } from '../lib/dates';
 import { isValidEmail, isValidPassword } from '../lib/password';
-import { colorFor, displayName, ROLE_LABELS, type Profile, type Role, type Trip } from '../lib/types';
+import { byLastName, colorFor, displayName, lastFirstName, ROLE_LABELS, type Profile, type Role, type Trip } from '../lib/types';
 import { PasswordChecklist } from './PasswordChecklist';
 
 interface Props {
@@ -21,10 +21,10 @@ export function PeopleView({ me, trips, profiles, people, onChanged }: Props) {
   const [showInvite, setShowInvite] = useState(false);
 
   const rows = useMemo(
-    () => profiles.filter((p) => (isAdmin ? true : p.supervisor_id === me.id)).sort((a, b) => displayName(a).localeCompare(displayName(b))),
+    () => profiles.filter((p) => (isAdmin ? true : p.supervisor_id === me.id)).sort(byLastName),
     [profiles, isAdmin, me.id],
   );
-  const supervisors = profiles.filter((p) => p.role === 'supervisor' || p.role === 'admin');
+  const supervisors = profiles.filter((p) => p.role === 'supervisor' || p.role === 'admin').sort(byLastName);
 
   function whereNow(id: string) {
     const t = trips.find((x) => x.user_id === id && x.start_date <= today && x.end_date >= today);
@@ -117,11 +117,11 @@ export function PeopleView({ me, trips, profiles, people, onChanged }: Props) {
                   ) : (
                     <tr key={p.id}>
                       <td>
-                        <i className="dot" style={{ background: colorFor(p.id) }} aria-hidden="true" /> <b>{displayName(p)}</b>
+                        <i className="dot" style={{ background: colorFor(p.id) }} aria-hidden="true" /> <b>{lastFirstName(p)}</b>
                         <div className="muted small">{p.email}</div>
                       </td>
                       {isAdmin && <td><span className={`role-chip role-${p.role}`}>{ROLE_LABELS[p.role]}</span></td>}
-                      {isAdmin && <td>{p.supervisor_id ? displayName(people.get(p.supervisor_id)) : <span className="muted">—</span>}</td>}
+                      {isAdmin && <td>{p.supervisor_id ? lastFirstName(people.get(p.supervisor_id)) : <span className="muted">—</span>}</td>}
                       <td>{whereNow(p.id) ?? <span className="muted">Not traveling</span>}</td>
                       <td>
                         {(() => {
@@ -156,17 +156,20 @@ function EditRow({ profile, me, supervisors, onCancel, onSaved, onError }: {
   onSaved: () => void;
   onError: (msg: string) => void;
 }) {
-  const [name, setName] = useState(profile.full_name);
+  const [firstName, setFirstName] = useState(profile.first_name);
+  const [lastName, setLastName] = useState(profile.last_name);
   const [role, setRole] = useState<Role>(profile.role);
   const [sup, setSup] = useState(profile.supervisor_id ?? '');
   const [busy, setBusy] = useState(false);
   const isSelf = profile.id === me.id;
 
   async function save() {
+    if (!firstName.trim() || !lastName.trim()) return onError('Enter both a first and a last name.');
     setBusy(true);
     const { error } = await supabase.rpc('admin_update_profile', {
       p_id: profile.id,
-      p_full_name: name,
+      p_first_name: firstName.trim(),
+      p_last_name: lastName.trim(),
       p_role: role,
       p_supervisor_id: sup || null,
     });
@@ -178,7 +181,10 @@ function EditRow({ profile, me, supervisors, onCancel, onSaved, onError }: {
   return (
     <tr className="editing">
       <td>
-        <input aria-label="Full name" value={name} onChange={(e) => setName(e.target.value)} />
+        <div className="name-edit">
+          <input aria-label="First name" placeholder="First name" value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+          <input aria-label="Last name" placeholder="Last name" value={lastName} onChange={(e) => setLastName(e.target.value)} />
+        </div>
         <div className="muted small">{profile.email}</div>
       </td>
       <td>
@@ -191,7 +197,7 @@ function EditRow({ profile, me, supervisors, onCancel, onSaved, onError }: {
       <td>
         <select aria-label="Supervisor" value={sup} onChange={(e) => setSup(e.target.value)}>
           <option value="">None</option>
-          {supervisors.map((s) => <option key={s.id} value={s.id}>{displayName(s)}</option>)}
+          {supervisors.map((s) => <option key={s.id} value={s.id}>{lastFirstName(s)}</option>)}
         </select>
       </td>
       <td colSpan={2} />
@@ -205,7 +211,8 @@ function EditRow({ profile, me, supervisors, onCancel, onSaved, onError }: {
 
 function InviteForm({ supervisors, onDone }: { supervisors: Profile[]; onDone: (msg: string) => void }) {
   const [email, setEmail] = useState('');
-  const [name, setName] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [role, setRole] = useState<Role>('user');
   const [sup, setSup] = useState('');
   const [method, setMethod] = useState<'email' | 'temp'>('temp');
@@ -217,14 +224,15 @@ function InviteForm({ supervisors, onDone }: { supervisors: Profile[]; onDone: (
     e.preventDefault();
     setError(null);
     if (!isValidEmail(email)) return setError('Enter a valid email address.');
-    if (!name.trim()) return setError('Enter the person’s name.');
+    if (!firstName.trim() || !lastName.trim()) return setError('Enter both a first and a last name.');
     if (method === 'temp' && !isValidPassword(tempPw)) return setError("The temporary password doesn't meet the password rules.");
     setBusy(true);
     try {
       await callAdminFunction({
         action: method === 'email' ? 'invite' : 'create',
         email: email.trim().toLowerCase(),
-        full_name: name.trim(),
+        first_name: firstName.trim(),
+        last_name: lastName.trim(),
         role,
         supervisor_id: sup || null,
         password: method === 'temp' ? tempPw : undefined,
@@ -247,7 +255,10 @@ function InviteForm({ supervisors, onDone }: { supervisors: Profile[]; onDone: (
       <h2 className="card-title">Add a user</h2>
       {error && <div className="alert alert-error" role="alert">{error}</div>}
       <div className="field-row">
-        <label className="field grow"><span>Full name</span><input value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <label className="field grow"><span>First name</span><input value={firstName} onChange={(e) => setFirstName(e.target.value)} /></label>
+        <label className="field grow"><span>Last name</span><input value={lastName} onChange={(e) => setLastName(e.target.value)} /></label>
+      </div>
+      <div className="field-row">
         <label className="field grow"><span>Email (their username)</span><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
       </div>
       <div className="field-row">
@@ -263,7 +274,7 @@ function InviteForm({ supervisors, onDone }: { supervisors: Profile[]; onDone: (
           <span>Supervisor</span>
           <select value={sup} onChange={(e) => setSup(e.target.value)}>
             <option value="">None</option>
-            {supervisors.map((s) => <option key={s.id} value={s.id}>{displayName(s)}</option>)}
+            {supervisors.map((s) => <option key={s.id} value={s.id}>{lastFirstName(s)}</option>)}
           </select>
         </label>
       </div>

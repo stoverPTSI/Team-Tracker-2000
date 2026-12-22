@@ -3,7 +3,9 @@ export type Role = 'user' | 'supervisor' | 'admin';
 export interface Profile {
   id: string;
   email: string;
-  full_name: string;
+  first_name: string;
+  last_name: string;
+  full_name: string; // "First Last", kept in sync by the database
   role: Role;
   supervisor_id: string | null;
   created_at: string;
@@ -35,6 +37,15 @@ export const ROLE_LABELS: Record<Role, string> = {
 export function displayName(p: Pick<Profile, 'full_name' | 'email'> | undefined): string {
   if (!p) return 'Unknown';
   return p.full_name.trim() || p.email;
+}
+
+/** "Public, Jane". Falls back to whatever name (or email) we have if either part is missing. */
+export function lastFirstName(p: Pick<Profile, 'first_name' | 'last_name' | 'full_name' | 'email'> | undefined): string {
+  return p?.first_name && p.last_name ? `${p.last_name}, ${p.first_name}` : displayName(p);
+}
+
+export function byLastName(a: Profile, b: Profile): number {
+  return (a.last_name || displayName(a)).localeCompare(b.last_name || displayName(b)) || a.first_name.localeCompare(b.first_name);
 }
 
 export function initials(p: Pick<Profile, 'full_name' | 'email'> | undefined): string {

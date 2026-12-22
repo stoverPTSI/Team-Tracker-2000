@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { isValidEmail, isValidPassword, passwordProblems } from './password';
 import { addDaysISO, formatRange, rangesOverlap, todayISO, tripsInWindow } from './dates';
 import { geocode } from './geocode';
-import { initials, colorFor } from './types';
+import { byLastName, colorFor, initials, lastFirstName, type Profile } from './types';
 
 describe('password rules', () => {
   it('accepts 8+ chars with lower, upper and number; special chars optional', () => {
@@ -75,6 +75,18 @@ describe('people helpers', () => {
   it('builds initials', () => {
     expect(initials({ full_name: 'Jane Q Public', email: 'x@y.z' })).toBe('JP');
     expect(initials({ full_name: '', email: 'sam@y.z' })).toBe('SA');
+  });
+  const person = (first_name: string, last_name: string) =>
+    ({ first_name, last_name, full_name: `${first_name} ${last_name}`.trim(), email: 'x@y.z' }) as Profile;
+  it('shows names as last, first', () => {
+    expect(lastFirstName(person('Maria', 'Garcia Lopez'))).toBe('Garcia Lopez, Maria');
+    expect(lastFirstName(person('Cher', ''))).toBe('Cher');
+    expect(lastFirstName(person('', ''))).toBe('x@y.z');
+    expect(lastFirstName(undefined)).toBe('Unknown');
+  });
+  it('sorts by last name, then first', () => {
+    const sorted = [person('Adam', 'Zorn'), person('Zoe', 'Smith'), person('Al', 'Smithson'), person('Bob', 'Smith'), person('Yan', 'Abel')].sort(byLastName);
+    expect(sorted.map((x) => x.full_name)).toEqual(['Yan Abel', 'Bob Smith', 'Zoe Smith', 'Al Smithson', 'Adam Zorn']);
   });
   it('gives each person a stable color', () => {
     expect(colorFor('abc')).toBe(colorFor('abc'));
