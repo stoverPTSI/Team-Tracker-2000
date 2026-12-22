@@ -30,6 +30,8 @@ jobs:
           # Public values, set as repository variables (Settings > Secrets and variables > Actions > Variables)
           VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+          # Optional: without it the trip form works but offers no address suggestions
+          VITE_GEOAPIFY_KEY: ${{ vars.GEOAPIFY_KEY }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

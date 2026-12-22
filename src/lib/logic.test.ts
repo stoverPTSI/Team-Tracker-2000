@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { isValidEmail, isValidPassword, passwordProblems } from './password';
 import { addDaysISO, formatRange, rangesOverlap, todayISO, tripsInWindow } from './dates';
 import { geocode } from './geocode';
+import { stillMatches, suggest, toPlace } from './suggest';
 import { byLastName, colorFor, initials, lastFirstName, type Profile } from './types';
 
 describe('password rules', () => {
@@ -68,6 +69,46 @@ describe('geocode', () => {
   it('explains when nothing matches', async () => {
     const fetchMock = vi.fn(() => ok([]));
     await expect(geocode({ city: 'Qwzx', state: 'OH' }, fetchMock as unknown as typeof fetch)).rejects.toThrow(/Couldn't find/);
+  });
+});
+
+describe('address suggestions', () => {
+  const building = { lat: 30.27, lon: -97.74, country_code: 'us', state_code: 'TX', city: 'Austin', postcode: '78701', street: 'Congress Avenue', housenumber: '1100', address_line1: '1100 Congress Avenue', result_type: 'building' };
+
+  it('fills in every part of an address', () => {
+    expect(toPlace(building, '1100 cong', 'address')).toEqual({
+      title: '1100 Congress Avenue', detail: 'Austin, TX 78701', address: '1100 Congress Avenue', city: 'Austin', state: 'TX', postalCode: '78701', latitude: 30.27, longitude: -97.74,
+    });
+  });
+  it('keeps the typed house number when only the street is known', () => {
+    const street = { ...building, housenumber: undefined, result_type: 'street' };
+    expect(toPlace(street, '1234 Congress', 'address')?.address).toBe('1234 Congress Avenue');
+    expect(toPlace(street, 'Congress', 'address')?.address).toBe('Congress Avenue');
+  });
+  it('shows a place by name but saves its street address', () => {
+    expect(toPlace({ ...building, name: 'Texas Capitol', result_type: 'amenity' }, 'texas cap', 'address')).toMatchObject({
+      title: 'Texas Capitol', detail: '1100 Congress Avenue, Austin, TX 78701', address: '1100 Congress Avenue',
+    });
+  });
+  it('returns cities without an address, and skips places outside the state list', () => {
+    expect(toPlace({ ...building, result_type: 'city' }, 'aus', 'city')).toMatchObject({ title: 'Austin, TX', address: '', postalCode: '' });
+    expect(toPlace({ ...building, state_code: 'GU' }, 'aus', 'address')).toBeNull();
+    expect(toPlace({ ...building, state_code: undefined, country_code: 'pr', city: 'Ponce' }, 'ponce', 'city')?.state).toBe('PR');
+  });
+  it('asks for US results only and drops duplicates', async () => {
+    const fetchMock = vi.fn(() => Promise.resolve(new Response(JSON.stringify({ results: [building, building] }), { status: 200 })));
+    expect(await suggest(' 1100 Congress ', 'address', undefined, fetchMock as unknown as typeof fetch)).toHaveLength(1);
+    const url = new URL((fetchMock.mock.calls[0] as unknown as [string])[0]);
+    expect(url.searchParams.get('text')).toBe('1100 Congress');
+    expect(url.searchParams.get('filter')).toBe('countrycode:us,pr');
+  });
+  it('uses the exact location only while the form still matches', () => {
+    const p = toPlace(building, '', 'address')!;
+    const form = { address: '1100 Congress Avenue', city: 'Austin', state: 'TX', postalCode: '78701' };
+    expect(stillMatches(p, form)).toBe(true);
+    expect(stillMatches(p, { ...form, address: '1200 Congress Avenue' })).toBe(false);
+    expect(stillMatches({ ...p, city: '' }, { ...form, city: 'Typed In' })).toBe(true);
+    expect(stillMatches(toPlace(building, '', 'city')!, form)).toBe(false);
   });
 });
 

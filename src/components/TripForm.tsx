@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { supabase } from '../lib/supabase';
 import { geocode } from '../lib/geocode';
+import { stillMatches, suggestionsEnabled, type Place } from '../lib/suggest';
 import { formatRange, rangesOverlap, todayISO } from '../lib/dates';
 import { US_STATES } from '../lib/states';
 import { displayName, type Profile, type Trip } from '../lib/types';
+import { PlaceInput } from './PlaceInput';
 
 interface Props {
   me: Profile;
@@ -22,6 +24,7 @@ export function TripForm({ me, profiles, allTrips, existing, onClose, onSaved }:
   const [city, setCity] = useState(existing?.city ?? '');
   const [state, setState] = useState(existing?.state ?? '');
   const [postal, setPostal] = useState(existing?.postal_code ?? '');
+  const [picked, setPicked] = useState<Place | null>(null);
   const [start, setStart] = useState(existing?.start_date ?? todayISO());
   const [end, setEnd] = useState(existing?.end_date ?? todayISO());
   const [notes, setNotes] = useState(existing?.notes ?? '');
@@ -36,6 +39,20 @@ export function TripForm({ me, profiles, allTrips, existing, onClose, onSaved }:
 
   const overlaps = allTrips.filter((t) => t.user_id === userId && t.id !== existing?.id && start && end && rangesOverlap(t.start_date, t.end_date, start, end));
   const overlapKey = overlaps.map((t) => t.id).join(',') + `|${start}|${end}|${userId}`;
+
+  function pickAddress(p: Place) {
+    setAddress(p.address);
+    setCity(p.city);
+    setState(p.state);
+    setPostal(p.postalCode);
+    setPicked(p);
+  }
+  function pickCity(p: Place) {
+    if (p.city !== city.trim() || p.state !== state) setPostal(''); // the old ZIP belongs to the old city
+    setCity(p.city);
+    setState(p.state);
+    setPicked(p);
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -60,7 +77,9 @@ export function TripForm({ me, profiles, allTrips, existing, onClose, onSaved }:
         existing && existing.address === (address.trim() || null) && existing.city === city.trim() && existing.state === state && existing.postal_code === (postal.trim() || null);
       const coords = unchangedLocation
         ? { latitude: existing!.latitude, longitude: existing!.longitude }
-        : await geocode({ address, city, state, postalCode: postal.trim() || null });
+        : picked && stillMatches(picked, { address, city, state, postalCode: postal })
+          ? { latitude: picked.latitude, longitude: picked.longitude }
+          : await geocode({ address, city, state, postalCode: postal.trim() || null });
 
       const row = {
         user_id: userId,
@@ -114,15 +133,26 @@ export function TripForm({ me, profiles, allTrips, existing, onClose, onSaved }:
             <span>Event name <em>optional</em></span>
             <input value={eventName} onChange={(e) => setEventName(e.target.value)} maxLength={200} placeholder="e.g. Regional JATC visit" />
           </label>
-          <label className="field">
-            <span>Street address <em>optional</em></span>
-            <input value={address} onChange={(e) => setAddress(e.target.value)} maxLength={300} autoComplete="street-address" />
-          </label>
+          <PlaceInput
+            label={<>Street address <em>optional</em></>}
+            kind="address"
+            value={address}
+            onChange={setAddress}
+            onPick={pickAddress}
+            maxLength={300}
+            placeholder={suggestionsEnabled ? 'Start typing an address or place name' : undefined}
+          />
           <div className="field-row">
-            <label className="field grow">
-              <span>City <b className="req" aria-hidden="true">*</b></span>
-              <input value={city} onChange={(e) => setCity(e.target.value)} required maxLength={120} autoComplete="address-level2" />
-            </label>
+            <PlaceInput
+              label={<>City <b className="req" aria-hidden="true">*</b></>}
+              className="grow"
+              kind="city"
+              value={city}
+              onChange={setCity}
+              onPick={pickCity}
+              required
+              maxLength={120}
+            />
             <label className="field">
               <span>State <b className="req" aria-hidden="true">*</b></span>
               <select value={state} onChange={(e) => setState(e.target.value)} required>
@@ -135,6 +165,12 @@ export function TripForm({ me, profiles, allTrips, existing, onClose, onSaved }:
               <input value={postal} onChange={(e) => setPostal(e.target.value)} inputMode="numeric" maxLength={10} autoComplete="postal-code" />
             </label>
           </div>
+          {suggestionsEnabled && (
+            <p className="muted place-credit">
+              Address suggestions powered by <a href="https://www.geoapify.com/" target="_blank" rel="noreferrer">Geoapify</a>, ©{' '}
+              <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors
+            </p>
+          )}
           <div className="field-row">
             <label className="field grow">
               <span>Start date <b className="req" aria-hidden="true">*</b></span>

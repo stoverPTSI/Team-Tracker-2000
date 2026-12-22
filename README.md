@@ -26,7 +26,8 @@ A ProTech Skills Institute (PTSI) web app for tracking where team members are tr
 |---|---|
 | Front end | React + TypeScript + Vite, hosted on GitHub Pages |
 | Map | Leaflet with OpenStreetMap tiles and leaflet.markercluster |
-| Address lookup | OpenStreetMap Nominatim, one lookup per saved trip |
+| Address suggestions | Geoapify autocomplete in the trip form (optional; free plan, 3,000 lookups a day) |
+| Address lookup | OpenStreetMap Nominatim, one lookup per saved trip when no suggestion was picked |
 | Logins and database | Supabase (Postgres, Auth, Edge Functions) |
 | Access control | Postgres row-level security, in `supabase/migrations` |
 
@@ -46,6 +47,7 @@ The Supabase URL and anon (publishable) key are compiled into the site. They are
 2. **Point the site at Supabase.** In GitHub go to **Settings › Secrets and variables › Actions › Variables** and add `SUPABASE_URL` and `SUPABASE_ANON_KEY`. Then re-run the **Deploy to GitHub Pages** workflow.
 3. **Create the first admin.** In the Supabase dashboard go to **Authentication › Users › Add user › Create new user**, enter your email and a password that meets the rules, and tick **Auto Confirm User**. The first account ever created becomes the admin automatically; everyone after that starts as a User.
 4. **Email (optional but recommended).** Supabase's built-in email only delivers to members of your Supabase team and only a few messages an hour. Until you add your own SMTP server (**Authentication › Emails › SMTP Settings**), use the temporary-password option to add people. "Forgot password" emails also need SMTP.
+5. **Address suggestions (optional).** Create a free key at [geoapify.com](https://www.geoapify.com/), restrict it to the site's address (https://stoverptsi.github.io), and add it in GitHub as the Actions variable `GEOAPIFY_KEY`. Then re-run the deploy workflow.
 
 ## Local development
 

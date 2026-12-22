@@ -16,7 +16,7 @@ export interface GeocodeResult {
 
 /**
  * Turns a US location into coordinates using OpenStreetMap's Nominatim service.
- * One lookup per saved trip (no type-ahead), which keeps within Nominatim's usage policy.
+ * Used when no suggestion was picked (see suggest.ts): one lookup per saved trip, no type-ahead, which keeps within Nominatim's usage policy.
  * Tries the full street address first, then falls back to city + state.
  */
 export async function geocode(input: GeocodeInput, fetchImpl: typeof fetch = fetch): Promise<GeocodeResult> {
