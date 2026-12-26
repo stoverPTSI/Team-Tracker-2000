@@ -34,7 +34,7 @@ export default function App() {
   if (!isConfigured) {
     return (
       <AuthShell title="Almost ready">
-        <p>Team Tracker 2000 isn't connected to its database yet. Once the administrator finishes setup, this page will show the sign-in screen.</p>
+        <p>Team Tracker isn't connected to its database yet. Once the administrator finishes setup, this page will show the sign-in screen.</p>
       </AuthShell>
     );
   }
@@ -105,7 +105,7 @@ function Main({ session }: { session: Session }) {
         {view === 'trips' && <TripsView me={me} trips={trips} people={people} onChanged={load} />}
         {view === 'people' && <PeopleView me={me} trips={trips} profiles={profiles} people={people} onChanged={load} />}
       </main>
-      <footer className="footer">ProTech Skills Institute · Team Tracker 2000</footer>
+      <footer className="footer">ProTech Skills Institute · Team Tracker</footer>
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { isValidEmail, isValidPassword, passwordProblems } from './password';
 import { addDaysISO, formatRange, rangesOverlap, todayISO, tripsInWindow } from './dates';
 import { geocode } from './geocode';
 import { stillMatches, suggest, toPlace } from './suggest';
-import { byLastName, colorFor, initials, lastFirstName, type Profile } from './types';
+import { byLastName, colorFor, initials, lastFirstName, tripsForPeople, type Profile } from './types';
 
 describe('password rules', () => {
   it('accepts 8+ chars with lower, upper and number; special chars optional', () => {
@@ -128,6 +128,12 @@ describe('people helpers', () => {
   it('sorts by last name, then first', () => {
     const sorted = [person('Adam', 'Zorn'), person('Zoe', 'Smith'), person('Al', 'Smithson'), person('Bob', 'Smith'), person('Yan', 'Abel')].sort(byLastName);
     expect(sorted.map((x) => x.full_name)).toEqual(['Yan Abel', 'Bob Smith', 'Zoe Smith', 'Al Smithson', 'Adam Zorn']);
+  });
+  it('filters trips to the ticked people, or everyone when no one is ticked', () => {
+    const trips = ['a', 'b', 'c', 'a'].map((user_id) => ({ user_id }));
+    expect(tripsForPeople(trips, [])).toHaveLength(4);
+    expect(tripsForPeople(trips, ['a', 'c']).map((t) => t.user_id)).toEqual(['a', 'c', 'a']);
+    expect(tripsForPeople(trips, ['nobody'])).toEqual([]);
   });
   it('gives each person a stable color', () => {
     expect(colorFor('abc')).toBe(colorFor('abc'));

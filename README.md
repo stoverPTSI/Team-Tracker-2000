@@ -1,4 +1,4 @@
-# Team Tracker 2000
+# Team Tracker
 
 A ProTech Skills Institute (PTSI) web app for tracking where team members are traveling. People enter their trips, and the trips appear as pins on a map of the United States that you can filter by date.
 
@@ -8,6 +8,7 @@ A ProTech Skills Institute (PTSI) web app for tracking where team members are tr
 
 - **Map:** each trip is a pin, colored per person and labeled with their initials. Hover over a pin to see who it is, the event, the location and the dates. Pins that are close together group into a numbered circle; hover over it to list everyone in the group.
 - **Date filter:** pick a single date ("who's out on March 4?") or a date range. The panel next to the map lists everyone traveling in that window; click a row to zoom to their pin.
+- **People filter:** on the Map and Trips screens, supervisors and admins can tick any combination of people, or switch to everyone or just themselves.
 - **Trips:** add, edit and delete trips. Required: city, state, start date, end date. Optional: event name, street address, ZIP, notes. The app warns you when a new trip overlaps one you already entered.
 - **Roles:**
 

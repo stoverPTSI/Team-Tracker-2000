@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { addDaysISO, formatDate, formatRange, todayISO, tripsInWindow } from '../lib/dates';
-import { colorFor, displayName, type Profile, type Trip } from '../lib/types';
+import { colorFor, displayName, tripsForPeople, type Profile, type Trip } from '../lib/types';
+import { PeoplePicker } from './PeoplePicker';
 import { TripMap } from './TripMap';
 
 interface Props {
@@ -15,19 +16,17 @@ export function MapView({ me, trips, people }: Props) {
   const [day, setDay] = useState(today);
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(addDaysISO(today, 6));
-  const [personId, setPersonId] = useState('all');
+  const [selected, setSelected] = useState<string[]>([]); // empty = everyone
   const [focus, setFocus] = useState<string | null>(null);
 
   const windowFrom = mode === 'day' ? day : from;
   const windowTo = mode === 'day' ? day : to < from ? from : to;
 
   const visible = useMemo(() => {
-    const inWindow = tripsInWindow(trips, windowFrom, windowTo);
-    const filtered = personId === 'all' ? inWindow : inWindow.filter((t) => t.user_id === personId);
+    const filtered = tripsForPeople(tripsInWindow(trips, windowFrom, windowTo), selected);
     return [...filtered].sort((a, b) => displayName(people.get(a.user_id)).localeCompare(displayName(people.get(b.user_id))) || a.start_date.localeCompare(b.start_date));
-  }, [trips, windowFrom, windowTo, personId, people]);
+  }, [trips, windowFrom, windowTo, selected, people]);
 
-  const personOptions = useMemo(() => [...people.values()].sort((a, b) => displayName(a).localeCompare(displayName(b))), [people]);
   const travelers = new Set(visible.map((t) => t.user_id)).size;
   const windowLabel = mode === 'day' ? formatDate(day) : formatRange(windowFrom, windowTo);
 
@@ -64,16 +63,8 @@ export function MapView({ me, trips, people }: Props) {
         >
           Today
         </button>
-        {personOptions.length > 1 && (
-          <label className="field inline">
-            <span>Person</span>
-            <select value={personId} onChange={(e) => setPersonId(e.target.value)}>
-              <option value="all">{me.role === 'admin' ? 'Everyone' : me.role === 'supervisor' ? 'Me + my team' : 'Me'}</option>
-              {personOptions.map((p) => (
-                <option key={p.id} value={p.id}>{displayName(p)}</option>
-              ))}
-            </select>
-          </label>
+        {me.role !== 'user' && people.size > 1 && (
+          <PeoplePicker label="People" allLabel={me.role === 'admin' ? 'Everyone' : 'Me + my team'} me={me} people={people} selected={selected} onChange={setSelected} />
         )}
       </div>
 

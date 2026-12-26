@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { formatRange, todayISO } from '../lib/dates';
-import { colorFor, displayName, type Profile, type Trip } from '../lib/types';
+import { colorFor, displayName, tripsForPeople, type Profile, type Trip } from '../lib/types';
+import { PeoplePicker } from './PeoplePicker';
 import { TripForm } from './TripForm';
 
 interface Props {
@@ -12,14 +13,20 @@ interface Props {
 }
 
 export function TripsView({ me, trips, people, onChanged }: Props) {
-  const [scope, setScope] = useState<'mine' | 'all'>('mine');
+  const [selected, setSelected] = useState<string[]>([me.id]); // empty = everyone
   const [editing, setEditing] = useState<Trip | null | 'new'>(null);
   const [error, setError] = useState<string | null>(null);
   const today = todayISO();
   const canSeeOthers = me.role !== 'user';
   const canEdit = (t: Trip) => me.role === 'admin' || t.user_id === me.id;
 
-  const shown = useMemo(() => (scope === 'mine' ? trips.filter((t) => t.user_id === me.id) : trips), [scope, trips, me.id]);
+  const onlyMe = selected.length === 1 && selected[0] === me.id;
+  const heading =
+    onlyMe ? 'My trips'
+    : selected.length > 0 ? 'Selected trips'
+    : me.role === 'admin' ? 'All trips' : 'My team’s trips';
+
+  const shown = useMemo(() => tripsForPeople(trips, selected), [trips, selected]);
   const upcoming = shown.filter((t) => t.end_date >= today).sort((a, b) => a.start_date.localeCompare(b.start_date));
   const past = shown.filter((t) => t.end_date < today).sort((a, b) => b.start_date.localeCompare(a.start_date));
 
@@ -35,7 +42,7 @@ export function TripsView({ me, trips, people, onChanged }: Props) {
       <table className="table">
         <thead>
           <tr>
-            {scope === 'all' && <th>Employee</th>}
+            {!onlyMe && <th>Employee</th>}
             <th>Event</th>
             <th>Location</th>
             <th>Dates</th>
@@ -45,7 +52,7 @@ export function TripsView({ me, trips, people, onChanged }: Props) {
         <tbody>
           {rows.map((t) => (
             <tr key={t.id}>
-              {scope === 'all' && (
+              {!onlyMe && (
                 <td><i className="dot" style={{ background: colorFor(t.user_id) }} aria-hidden="true" /> {displayName(people.get(t.user_id))}</td>
               )}
               <td>{t.event_name || <span className="muted">—</span>}{t.notes && <div className="muted small">{t.notes}</div>}</td>
@@ -73,14 +80,11 @@ export function TripsView({ me, trips, people, onChanged }: Props) {
       <div className="page-head">
         <div>
           <div className="overline">Travel</div>
-          <h1>{scope === 'mine' ? 'My trips' : me.role === 'admin' ? 'All trips' : 'My team’s trips'}</h1>
+          <h1>{heading}</h1>
         </div>
         <div className="page-actions">
-          {canSeeOthers && (
-            <div className="segmented" role="group" aria-label="Whose trips">
-              <button className={scope === 'mine' ? 'on' : ''} aria-pressed={scope === 'mine'} onClick={() => setScope('mine')}>Mine</button>
-              <button className={scope === 'all' ? 'on' : ''} aria-pressed={scope === 'all'} onClick={() => setScope('all')}>{me.role === 'admin' ? 'Everyone' : 'Me + team'}</button>
-            </div>
+          {canSeeOthers && people.size > 1 && (
+            <PeoplePicker label="People" allLabel={me.role === 'admin' ? 'Everyone' : 'Me + my team'} me={me} people={people} selected={selected} onChange={setSelected} />
           )}
           <button className="btn btn-accent" onClick={() => setEditing('new')}>+ Add trip</button>
         </div>
@@ -89,7 +93,7 @@ export function TripsView({ me, trips, people, onChanged }: Props) {
 
       <div className="card">
         <h2 className="card-title">Current &amp; upcoming</h2>
-        {upcoming.length ? table(upcoming) : <p className="muted">No upcoming trips. Use <b>Add trip</b> to enter one.</p>}
+        {upcoming.length ? table(upcoming) : <p className="muted">No upcoming trips{onlyMe ? <>. Use <b>Add trip</b> to enter one.</> : selected.length > 0 ? ' for the people you picked.' : '.'}</p>}
       </div>
 
       {past.length > 0 && (

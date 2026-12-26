@@ -56,6 +56,11 @@ export function initials(p: Pick<Profile, 'full_name' | 'email'> | undefined): s
   return p.email.slice(0, 2).toUpperCase();
 }
 
+/** Trips belonging to the ticked people. No one ticked means everyone. */
+export function tripsForPeople<T extends Pick<Trip, 'user_id'>>(trips: T[], ids: string[]): T[] {
+  return ids.length === 0 ? trips : trips.filter((t) => ids.includes(t.user_id));
+}
+
 const PIN_COLORS = ['#142D59', '#E39124', '#2B6CB0', '#2E7D4F', '#A16515', '#1E4080', '#C53030', '#6B46C1', '#2C7A7B', '#5A6478'];
 
 /** Stable color per person, so the same employee keeps the same pin color. */

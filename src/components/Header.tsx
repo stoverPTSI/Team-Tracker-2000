@@ -17,7 +17,7 @@ export function Header({ me, view, onView }: { me: Profile; view: View; onView: 
         <div className="brand">
           <img src="./ptsi-logo-reversed.png" alt="ProTech Skills Institute" className="brand-logo" />
           <span className="brand-divider" aria-hidden="true" />
-          <span className="brand-app">Team Tracker 2000</span>
+          <span className="brand-app">Team Tracker</span>
         </div>
         <nav className="tabs" aria-label="Main">
           {tabs.map((t) => (
