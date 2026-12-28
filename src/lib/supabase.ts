@@ -26,9 +26,11 @@ export function clearAuthParamsFromUrl(): void {
   window.history.replaceState(null, '', siteUrl());
 }
 
-/** Calls the admin-users Edge Function and turns its error responses into readable messages. */
-export async function callAdminFunction<T = unknown>(body: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.functions.invoke('admin-users', { body });
+export const callAdminFunction = <T = unknown>(body: Record<string, unknown>) => callFunction<T>('admin-users', body);
+
+/** Calls an Edge Function and turns its error responses into readable messages. */
+export async function callFunction<T = void>(name: string, body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.functions.invoke(name, { body });
   if (error) {
     let message = error.message;
     const ctx = (error as { context?: Response }).context;

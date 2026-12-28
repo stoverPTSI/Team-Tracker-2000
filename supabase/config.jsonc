@@ -449,6 +449,13 @@
     }
   },
 
+  "functions": {
+    "tripit-sync": {
+      // The function checks sign-ins itself. The daily job has no sign-in and proves itself with a secret.
+      "verify_jwt": false
+    }
+  },
+
   "edge_runtime": {
     "enabled": true,
     // Supported request policies: `oneshot`, `per_worker`.

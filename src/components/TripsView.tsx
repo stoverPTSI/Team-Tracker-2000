@@ -4,6 +4,7 @@ import { formatRange, todayISO } from '../lib/dates';
 import { colorFor, displayName, tripsForPeople, type Profile, type Trip } from '../lib/types';
 import { PeoplePicker } from './PeoplePicker';
 import { TripForm } from './TripForm';
+import { TripItPanel } from './TripItPanel';
 
 interface Props {
   me: Profile;
@@ -90,6 +91,8 @@ export function TripsView({ me, trips, people, onChanged }: Props) {
         </div>
       </div>
       {error && <div className="alert alert-error" role="alert">{error}</div>}
+
+      {onlyMe && <TripItPanel myTrips={shown} onChanged={onChanged} />}
 
       <div className="card">
         <h2 className="card-title">Current &amp; upcoming</h2>

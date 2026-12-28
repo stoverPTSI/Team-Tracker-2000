@@ -10,6 +10,7 @@ A ProTech Skills Institute (PTSI) web app for tracking where team members are tr
 - **Date filter:** pick a single date ("who's out on March 4?") or a date range. The panel next to the map lists everyone traveling in that window; click a row to zoom to their pin.
 - **People filter:** on the Map and Trips screens, supervisors and admins can tick any combination of people, or switch to everyone or just themselves.
 - **Trips:** add, edit and delete trips. Required: city, state, start date, end date. Optional: event name, street address, ZIP, notes. The app warns you when a new trip overlaps one you already entered.
+- **TripIt import (optional):** on the Trips screen, each person can connect their own TripIt calendar link, then choose **Add** or **Skip** for each trip found. Added trips follow later changes in TripIt (checked daily, or with **Sync now**). A trip canceled in TripIt is flagged, never deleted. Trips not yet added are visible only to that person, not to supervisors or admins.
 - **Roles:**
 
   | Role | Can see | Can change |
@@ -32,7 +33,9 @@ A ProTech Skills Institute (PTSI) web app for tracking where team members are tr
 | Logins and database | Supabase (Postgres, Auth, Edge Functions) |
 | Access control | Postgres row-level security, in `supabase/migrations` |
 
-The Supabase URL and anon (publishable) key are compiled into the site. They are public by design: what each person can read or change is enforced by row-level security in the database, not by keeping these values secret. The service-role key is never used in the browser; it is only available inside the `admin-users` Edge Function.
+The Supabase URL and anon (publishable) key are compiled into the site. They are public by design: what each person can read or change is enforced by row-level security in the database, not by keeping these values secret. The service-role key is never used in the browser; it is only available inside the Edge Functions.
+
+TripIt calendar links are stored in `tripit_feeds`, which no signed-in person can read through the app, including admins. Anyone with access to the Supabase project itself (its dashboard or service-role key) could still read them. A scheduled database job (`tripit-daily`) starts the daily check.
 
 ## Setup (one time)
 
@@ -43,6 +46,7 @@ The Supabase URL and anon (publishable) key are compiled into the site. They are
    npx supabase db push
    npx supabase config push
    npx supabase functions deploy admin-users
+   npx supabase functions deploy tripit-sync
    ```
    `config push` turns off public sign-up, sets the password rules and sets the site and redirect URLs from `supabase/config.jsonc`.
 2. **Point the site at Supabase.** In GitHub go to **Settings › Secrets and variables › Actions › Variables** and add `SUPABASE_URL` and `SUPABASE_ANON_KEY`. Then re-run the **Deploy to GitHub Pages** workflow.
@@ -71,6 +75,7 @@ src/
 supabase/
   migrations/             tables, row-level security, admin functions
   functions/admin-users/  invite, create, reset-password and delete users (admin only)
+  functions/tripit-sync/  read each person's TripIt calendar link and keep added trips up to date
   config.jsonc            auth settings pushed with `supabase config push`
 .github/workflows/        build, test and deploy to GitHub Pages
 ```
