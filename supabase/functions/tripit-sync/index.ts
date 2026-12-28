@@ -3,6 +3,8 @@
 // which the database's scheduled job calls with a secret to refresh everyone.
 // The link itself is never returned, logged or put in an error message.
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { FeedError, fetchCalendar } from '../_shared/feed.ts';
+import { locate } from '../_shared/geo.ts';
 import { normalizeFeedUrl, parseFeed, type FeedTrip } from './parse.ts';
 
 const CORS = {
@@ -10,9 +12,6 @@ const CORS = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
-const MAX_BYTES = 5_000_000;
-// Local testing only: fetch feeds from this address instead of TripIt. Never set on the live project.
-const TEST_ORIGIN = Deno.env.get('TRIPIT_TEST_ORIGIN');
 
 function json(status: number, body: unknown) {
   return new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
@@ -23,75 +22,13 @@ const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SE
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
-/** An error whose message is safe and useful to show the person. */
-class FeedError extends Error {}
-
-async function fetchFeed(feedUrl: string): Promise<string> {
-  let url = feedUrl;
-  for (let hop = 0; hop < 4; hop++) {
-    const target = TEST_ORIGIN ? TEST_ORIGIN + new URL(url).pathname : url;
-    let res: Response;
-    try {
-      res = await fetch(target, { redirect: 'manual', signal: AbortSignal.timeout(20_000), headers: { Accept: 'text/calendar' } });
-    } catch {
-      throw new FeedError("Couldn't reach TripIt. Try again in a few minutes.");
-    }
-    if (res.status >= 300 && res.status < 400) {
-      await res.body?.cancel();
-      const next = normalizeFeedUrl(new URL(res.headers.get('location') ?? '', url).href);
-      if (!next) throw new FeedError("TripIt didn't accept this link. Copy the calendar link from TripIt again.");
-      url = next;
-      continue;
-    }
-    if ([401, 403, 404, 410].includes(res.status)) {
-      await res.body?.cancel();
-      throw new FeedError("TripIt didn't accept this link. If you reset it in TripIt, disconnect and paste the new one.");
-    }
-    if (!res.ok || !res.body) throw new FeedError(`TripIt had a problem (error ${res.status}). Try again later.`);
-
-    const decoder = new TextDecoder();
-    let text = '';
-    let size = 0;
-    for await (const chunk of res.body) {
-      size += chunk.length;
-      if (size > MAX_BYTES) throw new FeedError('The TripIt calendar is too large to read.');
-      text += decoder.decode(chunk, { stream: true });
-    }
-    return text + decoder.decode();
-  }
-  throw new FeedError("Couldn't reach TripIt. Try again in a few minutes.");
-}
-
 async function readTrips(feedUrl: string): Promise<FeedTrip[]> {
-  const text = await fetchFeed(feedUrl);
+  const text = await fetchCalendar(feedUrl, 'TripIt', normalizeFeedUrl);
   try {
     return parseFeed(text);
   } catch (e) {
     throw new FeedError((e as Error).message);
   }
-}
-
-/** Finds a changed location on the map. Null means try again at the next sync. */
-async function locate(t: FeedTrip): Promise<{ latitude: number; longitude: number } | null> {
-  const base = { city: t.city!, state: t.state! };
-  const tries: Record<string, string>[] = [base];
-  if (t.address) tries.unshift({ ...base, street: t.address, ...(t.postal_code ? { postalcode: t.postal_code } : {}) });
-  for (const params of tries) {
-    const qs = new URLSearchParams({ format: 'jsonv2', countrycodes: 'us', limit: '1', ...params });
-    try {
-      const res = await fetch(`https://nominatim.openstreetmap.org/search?${qs}`, {
-        headers: { Accept: 'application/json', 'User-Agent': 'travel-map/1.0' },
-        signal: AbortSignal.timeout(10_000),
-      });
-      if (!res.ok) return null;
-      const [hit] = await res.json();
-      if (hit) return { latitude: Number(hit.lat), longitude: Number(hit.lon) };
-    } catch {
-      return null;
-    }
-    await new Promise((r) => setTimeout(r, 1100)); // the map service allows one lookup a second
-  }
-  return null;
 }
 
 type Item = FeedTrip & { user_id: string; status: 'new' | 'added' | 'skipped'; trip_id: string | null; missing: boolean };
@@ -128,8 +65,8 @@ async function applyTrips(userId: string, trips: FeedTrip[]) {
       }
       const moved = (['address', 'city', 'state', 'postal_code'] as const).some((k) => t[k] !== old[k]);
       if (moved) {
-        const spot = t.city && t.state ? await locate(t) : null;
-        if (spot) {
+        const spot = t.city && t.state ? await locate({ ...t, city: t.city, state: t.state }) : null;
+        if (spot && spot !== 'not found') {
           Object.assign(patch, { address: t.address, city: t.city, state: t.state, postal_code: t.postal_code, ...spot });
         } else {
           Object.assign(t, { place: old.place, address: old.address, city: old.city, state: old.state, postal_code: old.postal_code });

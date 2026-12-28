@@ -188,7 +188,7 @@ details[open] > summary.card-title { margin-bottom: 12px; }
 .page-actions { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
 
 /* ---------- Tables ---------- */
-.table-wrap { overflow-x: auto; }
+.table-wrap { overflow-x: auto; position: relative; }
 .table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .table th { text-align: left; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-neutral-600); padding: 8px 10px; border-bottom: 2px solid var(--color-neutral-200); }
 .table td { padding: 12px 10px; border-bottom: 1px solid var(--color-neutral-200); vertical-align: top; }
@@ -273,3 +273,16 @@ details[open] > summary.card-title { margin-bottom: 12px; }
 .tripit-list li > div:first-child { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
 .tripit details { margin-top: 10px; }
 .tripit summary { cursor: pointer; font-weight: 500; }
+
+/* Sharing: the list opens in place so the dialog can scroll to it */
+.share-picker { margin-bottom: 4px; }
+.share-picker .picker-panel { position: static; width: auto; box-shadow: none; }
+.share-picker .picker-list { max-height: 180px; }
+.share-note { margin: 0 0 14px; }
+.tripit-sub { font-weight: 700; color: var(--color-navy); margin: 4px 0 8px; }
+.tripit-notice { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.tripit-list form { align-items: center; }
+.tripit-list input, .tripit-list select { font: 400 14px var(--font-family); padding: 6px 8px; border: 1px solid var(--color-neutral-300); border-radius: var(--radius-md); background: var(--color-white); }
+.tripit-list input { width: 140px; }
+.tripit-list select { width: auto; }
+.tripit-head > div { flex: 1 1 240px; }

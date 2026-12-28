@@ -1,6 +1,8 @@
 // Reads a TripIt calendar feed (iCalendar text) and picks out one entry per trip.
 // No Deno or browser APIs here, so the site's unit tests can run it too.
 
+import { dayBefore, isoDate, parseAddress, parsePlace, readEvents, requireCalendar, unescape } from '../_shared/ical.ts';
+
 export interface FeedTrip {
   tripit_id: string;
   name: string;
@@ -12,9 +14,6 @@ export interface FeedTrip {
   start_date: string; // YYYY-MM-DD
   end_date: string; // YYYY-MM-DD, last day of the trip
 }
-
-export const STATE_CODES =
-  'AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA PR RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ');
 
 /** Returns a clean https address for a TripIt calendar link, or null if it isn't one. */
 export function normalizeFeedUrl(input: string): string | null {
@@ -30,57 +29,9 @@ export function normalizeFeedUrl(input: string): string | null {
   return `https://${url.hostname}${url.pathname}`;
 }
 
-type Props = Record<string, { params: string; value: string }>;
-
-function readEvents(ics: string): Props[] {
-  const lines = ics.replace(/\r\n?/g, '\n').replace(/\n[ \t]/g, '').split('\n');
-  const events: Props[] = [];
-  let current: Props | null = null;
-  let nested = 0; // inside a VALARM or similar
-  for (const line of lines) {
-    if (line === 'BEGIN:VEVENT') { current = {}; nested = 0; continue; }
-    if (!current) continue;
-    if (line === 'END:VEVENT') { events.push(current); current = null; continue; }
-    if (line.startsWith('BEGIN:')) { nested++; continue; }
-    if (line.startsWith('END:')) { nested--; continue; }
-    if (nested > 0) continue;
-    const m = /^([A-Za-z-]+)((?:;(?:"[^"]*"|[^:"])*)?):(.*)$/.exec(line);
-    if (m) current[m[1].toUpperCase()] = { params: m[2].toUpperCase(), value: m[3] };
-  }
-  return events;
-}
-
-const unescape = (v: string | undefined) =>
-  (v ?? '').replace(/\\([nN,;\\])/g, (_, c: string) => (c === 'n' || c === 'N' ? '\n' : c)).trim();
-
-const isoDate = (v: string) => `${v.slice(0, 4)}-${v.slice(4, 6)}-${v.slice(6, 8)}`;
-
-function dayBefore(iso: string): string {
-  const d = new Date(`${iso}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() - 1);
-  return d.toISOString().slice(0, 10);
-}
-
-const dropCountry = (s: string) => s.replace(/,?\s+(USA|US|United States)\.?$/i, '').trim();
-
-/** "St. Petersburg, FL" -> city and state. Anything that isn't a US place gives null. */
-export function parsePlace(place: string): { city: string; state: string } | null {
-  const m = /^([^,]+),\s*([A-Z]{2})$/.exec(dropCountry(place));
-  return m && STATE_CODES.includes(m[2]) && m[1].trim().length <= 120 ? { city: m[1].trim(), state: m[2] } : null;
-}
-
-/** "3400 Gulf Blvd, St Pete Beach, FL 33706, USA" -> its parts. Null if it isn't laid out clearly. */
-export function parseAddress(text: string): { address: string; city: string; state: string; postal_code: string | null } | null {
-  const m = /^(.+),\s*([^,]+),\s*([A-Z]{2})(?:,?\s+(\d{5}(?:-\d{4})?))?$/.exec(dropCountry(text.replace(/\s*\n\s*/g, ', ')));
-  if (!m || !STATE_CODES.includes(m[3]) || m[1].length > 300 || m[2].length > 120) return null;
-  return { address: m[1].trim(), city: m[2].trim(), state: m[3], postal_code: m[4] ?? null };
-}
-
 /** One entry per trip, with the first hotel's address when TripIt has a usable one. */
 export function parseFeed(ics: string): FeedTrip[] {
-  if (!/^\uFEFF?\s*BEGIN:VCALENDAR/.test(ics) || !/END:VCALENDAR\s*$/.test(ics)) {
-    throw new Error("TripIt didn't send back a complete calendar. Try again later.");
-  }
+  requireCalendar(ics, 'TripIt');
   const trips = new Map<string, FeedTrip>();
   const hotels = new Map<string, { at: string; location: string }[]>();
 

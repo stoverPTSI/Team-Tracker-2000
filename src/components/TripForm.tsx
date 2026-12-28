@@ -4,19 +4,21 @@ import { geocode } from '../lib/geocode';
 import { stillMatches, suggestionsEnabled, type Place } from '../lib/suggest';
 import { formatRange, rangesOverlap, todayISO } from '../lib/dates';
 import { US_STATES } from '../lib/states';
-import { displayName, type Profile, type Trip } from '../lib/types';
+import { displayName, type Person, type Profile, type Sharing, type Trip } from '../lib/types';
+import { SharePicker } from './PeoplePicker';
 import { PlaceInput } from './PlaceInput';
 
 interface Props {
   me: Profile;
   profiles: Profile[];
+  directory: Person[]; // everyone a trip can be shared with
   allTrips: Trip[];
   existing: Trip | null;
   onClose: () => void;
   onSaved: () => void;
 }
 
-export function TripForm({ me, profiles, allTrips, existing, onClose, onSaved }: Props) {
+export function TripForm({ me, profiles, directory, allTrips, existing, onClose, onSaved }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [userId, setUserId] = useState(existing?.user_id ?? me.id);
   const [eventName, setEventName] = useState(existing?.event_name ?? '');
@@ -28,6 +30,8 @@ export function TripForm({ me, profiles, allTrips, existing, onClose, onSaved }:
   const [start, setStart] = useState(existing?.start_date ?? todayISO());
   const [end, setEnd] = useState(existing?.end_date ?? todayISO());
   const [notes, setNotes] = useState(existing?.notes ?? '');
+  const [sharing, setSharing] = useState<Sharing>({ everyone: existing?.share_all ?? false, ids: existing?.trip_shares.map((s) => s.user_id) ?? [] });
+  const [savedId, setSavedId] = useState(existing?.id ?? null); // set once saved, so a retry never adds the trip twice
   const [errors, setErrors] = useState<string[]>([]);
   const [overlapAck, setOverlapAck] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -37,7 +41,8 @@ export function TripForm({ me, profiles, allTrips, existing, onClose, onSaved }:
     if (d && !d.open) d.showModal();
   }, []);
 
-  const overlaps = allTrips.filter((t) => t.user_id === userId && t.id !== existing?.id && start && end && rangesOverlap(t.start_date, t.end_date, start, end));
+  const shareable = directory.filter((p) => p.id !== userId);
+  const overlaps = allTrips.filter((t) => t.user_id === userId && t.id !== savedId && start && end && rangesOverlap(t.start_date, t.end_date, start, end));
   const overlapKey = overlaps.map((t) => t.id).join(',') + `|${start}|${end}|${userId}`;
 
   function pickAddress(p: Place) {
@@ -94,8 +99,15 @@ export function TripForm({ me, profiles, allTrips, existing, onClose, onSaved }:
         end_date: end,
         notes: notes.trim() || null,
       };
-      const { error } = existing ? await supabase.from('trips').update(row).eq('id', existing.id) : await supabase.from('trips').insert(row);
-      if (error) throw new Error(error.message);
+      const saved = await (savedId ? supabase.from('trips').update(row).eq('id', savedId) : supabase.from('trips').insert(row)).select('id').single();
+      if (saved.error) throw new Error(saved.error.message);
+      setSavedId(saved.data.id);
+      const ids = sharing.ids.filter((id) => id !== userId);
+      const wasShared = existing && (existing.share_all || existing.trip_shares.length > 0);
+      if (sharing.everyone || ids.length > 0 || wasShared) {
+        const { error } = await supabase.rpc('set_trip_sharing', { p_trip_id: saved.data.id, p_everyone: sharing.everyone, p_people: ids });
+        if (error) throw new Error(`The trip was saved, but sharing wasn't updated. Try saving again. (${error.message})`);
+      }
       onSaved();
     } catch (err) {
       setErrors([(err as Error).message]);
@@ -185,6 +197,14 @@ export function TripForm({ me, profiles, allTrips, existing, onClose, onSaved }:
             <span>Notes <em>optional</em></span>
             <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} maxLength={2000} />
           </label>
+          {shareable.length > 0 && (
+            <>
+              <SharePicker people={shareable} value={{ everyone: sharing.everyone, ids: sharing.ids.filter((id) => id !== userId) }} onChange={setSharing} />
+              <p className="muted small share-note">
+                Teammates you pick see the name, event, city and dates, but not the street address or notes. {userId === me.id ? 'Your' : 'Their'} supervisor and admins always see the whole trip.
+              </p>
+            </>
+          )}
           {showOverlapWarning && (
             <div className="alert alert-warning" role="alert">
               This overlaps with {overlaps.length === 1 ? 'another trip' : `${overlaps.length} other trips`}:{' '}

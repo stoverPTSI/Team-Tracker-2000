@@ -453,6 +453,10 @@
     "tripit-sync": {
       // The function checks sign-ins itself. The daily job has no sign-in and proves itself with a secret.
       "verify_jwt": false
+    },
+    "calendar-sync": {
+      // The same goes for this one, which is checked every 15 minutes.
+      "verify_jwt": false
     }
   },
 

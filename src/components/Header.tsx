@@ -6,7 +6,7 @@ export type View = 'map' | 'trips' | 'people';
 export function Header({ me, view, onView }: { me: Profile; view: View; onView: (v: View) => void }) {
   const tabs: { id: View; label: string }[] = [
     { id: 'map', label: 'Map' },
-    { id: 'trips', label: me.role === 'user' ? 'My Trips' : 'Trips' },
+    { id: 'trips', label: 'Trips' },
   ];
   if (me.role === 'supervisor') tabs.push({ id: 'people', label: 'My Team' });
   if (me.role === 'admin') tabs.push({ id: 'people', label: 'Users' });

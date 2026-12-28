@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import * as L from 'leaflet';
 import { MarkerClusterGroup } from 'leaflet.markercluster';
-import { colorFor, displayName, initials, type Profile, type Trip } from '../lib/types';
+import { colorFor, displayName, initials, type Person, type Trip } from '../lib/types';
 import { formatRange } from '../lib/dates';
 
 // leaflet.markercluster v2 ships types written against Leaflet 2; describe the parts we use against Leaflet 1.9.
@@ -22,7 +22,7 @@ export function locationLabel(t: Trip): string {
   return `${t.city}, ${t.state}`;
 }
 
-function tooltipHtml(t: Trip, person: Profile | undefined): string {
+function tooltipHtml(t: Trip, person: Person | undefined): string {
   return `<div class="tt-tip">
     <div class="tt-tip-name">${esc(displayName(person))}</div>
     ${t.event_name ? `<div class="tt-tip-event">${esc(t.event_name)}</div>` : ''}
@@ -31,7 +31,7 @@ function tooltipHtml(t: Trip, person: Profile | undefined): string {
   </div>`;
 }
 
-function pinIcon(person: Profile | undefined, userId: string): L.DivIcon {
+function pinIcon(person: Person | undefined, userId: string): L.DivIcon {
   return L.divIcon({
     className: 'tt-pin-wrap',
     html: `<div class="tt-pin" style="--pin:${colorFor(userId)}"><span>${esc(initials(person))}</span></div>`,
@@ -43,7 +43,7 @@ function pinIcon(person: Profile | undefined, userId: string): L.DivIcon {
 
 interface Props {
   trips: Trip[];
-  people: Map<string, Profile>;
+  people: Map<string, Person>;
   focusTripId: string | null;
 }
 

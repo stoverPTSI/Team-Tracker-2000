@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeFeedUrl, parseAddress, parseFeed, parsePlace, STATE_CODES } from '../../supabase/functions/tripit-sync/parse';
+import { parseAddress, parsePlace, STATE_CODES } from '../../supabase/functions/_shared/ical';
+import { normalizeFeedUrl, parseFeed } from '../../supabase/functions/tripit-sync/parse';
 import { US_STATES } from './states';
 import { groupItems, type TripItItem } from './tripit';
 import type { Trip } from './types';

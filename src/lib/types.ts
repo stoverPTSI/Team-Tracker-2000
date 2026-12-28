@@ -11,6 +11,15 @@ export interface Profile {
   created_at: string;
 }
 
+/** What everyone may know about a teammate: just a name. */
+export type Person = Pick<Profile, 'id' | 'first_name' | 'last_name' | 'full_name'> & { email?: string };
+
+/** Who a trip is shared with, besides the owner's supervisor and admins, who always see it. */
+export interface Sharing {
+  everyone: boolean;
+  ids: string[];
+}
+
 export interface Trip {
   id: string;
   user_id: string;
@@ -26,6 +35,11 @@ export interface Trip {
   notes: string | null;
   created_at: string;
   updated_at: string;
+  share_all: boolean;
+  trip_shares: { user_id: string }[];
+  from_calendar: boolean; // came from an Outlook event sent to the team calendar
+  /** True when a teammate shared this trip with the viewer. It then has no address or notes. */
+  from_teammate?: boolean;
 }
 
 export const ROLE_LABELS: Record<Role, string> = {
@@ -34,31 +48,37 @@ export const ROLE_LABELS: Record<Role, string> = {
   admin: 'Admin',
 };
 
-export function displayName(p: Pick<Profile, 'full_name' | 'email'> | undefined): string {
+export function displayName(p: Pick<Person, 'full_name' | 'email'> | undefined): string {
   if (!p) return 'Unknown';
-  return p.full_name.trim() || p.email;
+  return p.full_name.trim() || p.email || 'Unknown';
 }
 
 /** "Public, Jane". Falls back to whatever name (or email) we have if either part is missing. */
-export function lastFirstName(p: Pick<Profile, 'first_name' | 'last_name' | 'full_name' | 'email'> | undefined): string {
+export function lastFirstName(p: Pick<Person, 'first_name' | 'last_name' | 'full_name' | 'email'> | undefined): string {
   return p?.first_name && p.last_name ? `${p.last_name}, ${p.first_name}` : displayName(p);
 }
 
-export function byLastName(a: Profile, b: Profile): number {
+export function byLastName(a: Person, b: Person): number {
   return (a.last_name || displayName(a)).localeCompare(b.last_name || displayName(b)) || a.first_name.localeCompare(b.first_name);
 }
 
-export function initials(p: Pick<Profile, 'full_name' | 'email'> | undefined): string {
+export function initials(p: Pick<Person, 'full_name' | 'email'> | undefined): string {
   if (!p) return '?';
   const parts = p.full_name.trim().split(/\s+/).filter(Boolean);
   if (parts.length >= 2) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return p.email.slice(0, 2).toUpperCase();
+  return (p.email || '?').slice(0, 2).toUpperCase();
 }
 
 /** Trips belonging to the ticked people. No one ticked means everyone. */
 export function tripsForPeople<T extends Pick<Trip, 'user_id'>>(trips: T[], ids: string[]): T[] {
   return ids.length === 0 ? trips : trips.filter((t) => ids.includes(t.user_id));
+}
+
+/** What to call "all the trips this person can see". */
+export function everyoneLabel(role: Role, trips: Trip[]): string {
+  if (role === 'admin') return 'Everyone';
+  return role === 'supervisor' && !trips.some((t) => t.from_teammate) ? 'Me + my team' : 'Everyone I can see';
 }
 
 const PIN_COLORS = ['#142D59', '#E39124', '#2B6CB0', '#2E7D4F', '#A16515', '#1E4080', '#C53030', '#6B46C1', '#2C7A7B', '#5A6478'];

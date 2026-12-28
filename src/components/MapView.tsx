@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react';
 import { addDaysISO, formatDate, formatRange, todayISO, tripsInWindow } from '../lib/dates';
-import { colorFor, displayName, tripsForPeople, type Profile, type Trip } from '../lib/types';
+import { colorFor, displayName, everyoneLabel, tripsForPeople, type Person, type Profile, type Trip } from '../lib/types';
 import { PeoplePicker } from './PeoplePicker';
 import { TripMap } from './TripMap';
 
 interface Props {
   me: Profile;
   trips: Trip[];
-  people: Map<string, Profile>;
+  people: Map<string, Person>;
 }
 
 export function MapView({ me, trips, people }: Props) {
@@ -63,8 +63,8 @@ export function MapView({ me, trips, people }: Props) {
         >
           Today
         </button>
-        {me.role !== 'user' && people.size > 1 && (
-          <PeoplePicker label="People" allLabel={me.role === 'admin' ? 'Everyone' : 'Me + my team'} me={me} people={people} selected={selected} onChange={setSelected} />
+        {people.size > 1 && (
+          <PeoplePicker label="People" allLabel={everyoneLabel(me.role, trips)} me={me} people={people} selected={selected} onChange={setSelected} />
         )}
       </div>
 
