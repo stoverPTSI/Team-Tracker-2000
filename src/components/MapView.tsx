@@ -12,10 +12,10 @@ interface Props {
 
 export function MapView({ me, trips, people }: Props) {
   const today = todayISO();
-  const [mode, setMode] = useState<'day' | 'range'>('day');
+  const [mode, setMode] = useState<'day' | 'range'>('range');
   const [day, setDay] = useState(today);
   const [from, setFrom] = useState(today);
-  const [to, setTo] = useState(addDaysISO(today, 6));
+  const [to, setTo] = useState(addDaysISO(today, 30));
   const [selected, setSelected] = useState<string[]>([]); // empty = everyone
   const [focus, setFocus] = useState<string | null>(null);
 
