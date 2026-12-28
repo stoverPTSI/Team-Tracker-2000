@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseCalendar, parseLocation, readCalendarUrl, STATE_BY_NAME } from '../../supabase/functions/calendar-sync/parse';
+import { parseCalendar, parseLocation, readCalendarUrl } from '../../supabase/functions/calendar-sync/parse';
+import { STATE_BY_NAME } from '../../supabase/functions/_shared/ical';
 import { US_STATES } from './states';
 
 const event = (uid: string, ...lines: string[]) => ['BEGIN:VEVENT', `UID:${uid}`, ...lines, 'END:VEVENT'];

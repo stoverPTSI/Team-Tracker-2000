@@ -1,6 +1,6 @@
 // Reads the team's Google Calendar (iCalendar text): one entry per event, with who organized it.
 // No Deno or browser APIs here, so the site's unit tests can run it too.
-import { dayBefore, dropCountry, isoDate, parseAddress, parsePlace, readEvents, requireCalendar, STATE_CODES, unescape } from '../_shared/ical.ts';
+import { dayBefore, dropCountry, isoDate, parseAddress, parsePlace, readEvents, requireCalendar, STATE_BY_NAME, STATE_NAMES, unescape } from '../_shared/ical.ts';
 
 export interface CalendarEvent {
   uid: string;
@@ -16,9 +16,6 @@ export interface CalendarEvent {
   repeats: boolean;
 }
 
-const STATE_NAMES =
-  'Alabama,Alaska,Arizona,Arkansas,California,Colorado,Connecticut,Delaware,District of Columbia,Florida,Georgia,Hawaii,Idaho,Illinois,Indiana,Iowa,Kansas,Kentucky,Louisiana,Maine,Maryland,Massachusetts,Michigan,Minnesota,Mississippi,Missouri,Montana,Nebraska,Nevada,New Hampshire,New Jersey,New Mexico,New York,North Carolina,North Dakota,Ohio,Oklahoma,Oregon,Pennsylvania,Puerto Rico,Rhode Island,South Carolina,South Dakota,Tennessee,Texas,Utah,Vermont,Virginia,Washington,West Virginia,Wisconsin,Wyoming'.split(',');
-export const STATE_BY_NAME = new Map(STATE_NAMES.map((n, i) => [n.toLowerCase(), STATE_CODES[i]]));
 const FULL_STATE = new RegExp(`,\\s*(${STATE_NAMES.join('|')})(?=,?\\s*(?:\\d{5}(?:-\\d{4})?)?$)`, 'i');
 
 /** Accepts only a Google Calendar "secret address in iCal format". Also gives the calendar's email address. */
