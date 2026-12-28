@@ -32,6 +32,7 @@ A ProTech Skills Institute (PTSI) web app for tracking where team members are tr
 | Map | Leaflet with OpenStreetMap tiles and leaflet.markercluster |
 | Address suggestions | Geoapify autocomplete in the trip form (optional; free plan, 3,000 lookups a day) |
 | Address lookup | OpenStreetMap Nominatim, one lookup per saved trip when no suggestion was picked |
+| Imported trips | Built-in list of US cities from the Census Bureau's Gazetteer (rebuild with `scripts/build-places.mjs`), plus the Census geocoder for street addresses. The free OpenStreetMap services refuse requests from Supabase's servers |
 | Logins and database | Supabase (Postgres, Auth, Edge Functions) |
 | Access control | Postgres row-level security, in `supabase/migrations` |
 

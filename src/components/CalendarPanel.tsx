@@ -31,7 +31,7 @@ const checkedAt = (iso: string) => new Date(iso).toLocaleString('en-US', { dateS
 
 const WHY: Record<string, string> = {
   place: 'Outlook has no clear US city for this event. Enter one to add it.',
-  not_found: "Couldn't find this place on the map. Check the city and state.",
+  not_found: "Couldn't place this automatically. Check the city and state, then add it.",
   duplicate: 'This looks like a trip you already have, so it wasn’t added again.',
   repeats: "Repeating events can't be added. Send a separate event for each trip.",
 };
@@ -162,7 +162,7 @@ function Row({ item, busy, onAdd, onSkip }: RowProps) {
       <div>
         <b>{item.name}</b>
         <div className="small">{item.place || 'No location'} · {formatRange(item.start_date, item.end_date)}</div>
-        <div className="muted small">{why || (item.status === 'new' ? 'Waiting for the map lookup. It will be tried again at the next check.' : '')}</div>
+        <div className="muted small">{why || (item.status === 'new' ? 'Waiting to be added at the next check.' : '')}</div>
       </div>
       <form className="tripit-buttons" onSubmit={submit}>
         {item.reason !== 'repeats' && askPlace && (
