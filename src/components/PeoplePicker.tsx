@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { byLastName, displayName, lastFirstName, type Person, type Sharing } from '../lib/types';
+import { byLastName, lastFirstName, type Person, type Sharing } from '../lib/types';
 
 interface DropdownProps {
   label: ReactNode;
@@ -93,7 +93,7 @@ export function PeoplePicker({ label, allLabel, me, people, selected, onChange }
     <PeopleDropdown
       className="inline"
       label={label}
-      summary={selected.length === 0 ? allLabel : selected.length > 1 ? `${selected.length} people` : onlyMe ? 'Just me' : displayName(people.get(selected[0]))}
+      summary={selected.length === 0 ? allLabel : selected.length > 1 ? `${selected.length} people` : onlyMe ? 'Just me' : lastFirstName(people.get(selected[0]))}
       quick={[
         { label: allLabel, on: selected.length === 0, pick: () => onChange([]) },
         { label: 'Just me', on: onlyMe, pick: () => onChange([me.id]) },
@@ -108,7 +108,7 @@ export function PeoplePicker({ label, allLabel, me, people, selected, onChange }
 export function sharingSummary({ everyone, ids }: Sharing, people: Person[]): string {
   if (everyone) return 'Everyone';
   if (ids.length === 0) return 'Not shared';
-  return ids.length === 1 ? displayName(people.find((p) => p.id === ids[0])) : `${ids.length} people`;
+  return ids.length === 1 ? lastFirstName(people.find((p) => p.id === ids[0])) : `${ids.length} people`;
 }
 
 /** Chooses who a trip is shared with. `people` leaves out the trip's owner. */

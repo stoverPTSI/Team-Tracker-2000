@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import * as L from 'leaflet';
 import { MarkerClusterGroup } from 'leaflet.markercluster';
-import { colorFor, displayName, initials, type Person, type Trip } from '../lib/types';
+import { colorFor, initials, lastFirstName, type Person, type Trip } from '../lib/types';
 import { formatRange } from '../lib/dates';
 
 // leaflet.markercluster v2 ships types written against Leaflet 2; describe the parts we use against Leaflet 1.9.
@@ -24,7 +24,7 @@ export function locationLabel(t: Trip): string {
 
 function tooltipHtml(t: Trip, person: Person | undefined): string {
   return `<div class="tt-tip">
-    <div class="tt-tip-name">${esc(displayName(person))}</div>
+    <div class="tt-tip-name">${esc(lastFirstName(person))}</div>
     ${t.event_name ? `<div class="tt-tip-event">${esc(t.event_name)}</div>` : ''}
     <div class="tt-tip-loc">${esc(t.address ? `${t.address}, ` : '')}${esc(locationLabel(t))}</div>
     <div class="tt-tip-dates">${esc(formatRange(t.start_date, t.end_date))}</div>
@@ -74,8 +74,9 @@ export function TripMap({ trips, people, focusTripId }: Props) {
       const group = e.propagatedFrom as L.Marker & { getAllChildMarkers(): L.Marker[] };
       const rows = group
         .getAllChildMarkers()
-        .map((m) => (m.options as { ttSummary?: string }).ttSummary ?? '')
-        .sort();
+        .map((m) => m.options as { ttSummary?: string; ttOrder?: number })
+        .sort((a, b) => (a.ttOrder ?? 0) - (b.ttOrder ?? 0)) // same order as the list beside the map
+        .map((o) => o.ttSummary ?? '');
       const shown = rows.slice(0, 10).join('');
       const more = rows.length > 10 ? `<div class="tt-tip-more">+${rows.length - 10} more. Zoom in to see all.</div>` : '';
       group.bindTooltip(`<div class="tt-tip tt-tip-list">${shown}${more}</div>`, { direction: 'top', offset: [0, -18] }).openTooltip();
@@ -106,14 +107,15 @@ export function TripMap({ trips, people, focusTripId }: Props) {
     map.invalidateSize();
     cluster.clearLayers();
     markersRef.current.clear();
-    const markers = trips.map((t) => {
+    const markers = trips.map((t, order) => {
       const person = people.get(t.user_id);
-      const summary = `<div class="tt-tip-row"><i style="background:${colorFor(t.user_id)}"></i><b>${esc(displayName(person))}</b> ${esc(locationLabel(t))} · ${esc(formatRange(t.start_date, t.end_date))}</div>`;
+      const summary = `<div class="tt-tip-row"><i style="background:${colorFor(t.user_id)}"></i><b>${esc(lastFirstName(person))}</b> ${esc(locationLabel(t))} · ${esc(formatRange(t.start_date, t.end_date))}</div>`;
       const m = L.marker([t.latitude, t.longitude], {
         icon: pinIcon(person, t.user_id),
-        title: `${displayName(person)}: ${locationLabel(t)}`,
-        alt: displayName(person),
+        title: `${lastFirstName(person)}: ${locationLabel(t)}`,
+        alt: lastFirstName(person),
         ttSummary: summary,
+        ttOrder: order,
       } as L.MarkerOptions);
       m.bindTooltip(tooltipHtml(t, person), { direction: 'top', className: 'tt-tooltip' });
       m.on('click', () => m.openTooltip()); // touch screens have no hover

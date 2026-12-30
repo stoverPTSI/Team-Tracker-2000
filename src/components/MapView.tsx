@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { addDaysISO, formatDate, formatRange, todayISO, tripsInWindow } from '../lib/dates';
-import { colorFor, displayName, everyoneLabel, tripsForPeople, type Person, type Profile, type Trip } from '../lib/types';
+import { byLastName, colorFor, everyoneLabel, lastFirstName, tripsForPeople, type Person, type Profile, type Trip } from '../lib/types';
 import { PeoplePicker } from './PeoplePicker';
 import { TripMap } from './TripMap';
 
@@ -24,7 +24,10 @@ export function MapView({ me, trips, people }: Props) {
 
   const visible = useMemo(() => {
     const filtered = tripsForPeople(tripsInWindow(trips, windowFrom, windowTo), selected);
-    return [...filtered].sort((a, b) => displayName(people.get(a.user_id)).localeCompare(displayName(people.get(b.user_id))) || a.start_date.localeCompare(b.start_date));
+    return [...filtered].sort((a, b) => {
+      const [p, q] = [people.get(a.user_id), people.get(b.user_id)];
+      return (p && q ? byLastName(p, q) : Number(!p) - Number(!q)) || a.start_date.localeCompare(b.start_date);
+    });
   }, [trips, windowFrom, windowTo, selected, people]);
 
   const travelers = new Set(visible.map((t) => t.user_id)).size;
@@ -86,7 +89,7 @@ export function MapView({ me, trips, people }: Props) {
                   <button className="trip-row" onClick={() => setFocus(t.id === focus ? null : t.id)} aria-pressed={focus === t.id}>
                     <i className="dot" style={{ background: colorFor(t.user_id) }} aria-hidden="true" />
                     <span className="trip-row-main">
-                      <span className="trip-row-name">{displayName(people.get(t.user_id))}</span>
+                      <span className="trip-row-name">{lastFirstName(people.get(t.user_id))}</span>
                       <span className="trip-row-sub">{t.event_name ? `${t.event_name} · ` : ''}{t.city}, {t.state}</span>
                       <span className="trip-row-dates">{formatRange(t.start_date, t.end_date)}</span>
                     </span>

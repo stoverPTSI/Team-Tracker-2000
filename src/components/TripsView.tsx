@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { formatRange, todayISO } from '../lib/dates';
-import { colorFor, displayName, everyoneLabel, tripsForPeople, type Person, type Profile, type Trip } from '../lib/types';
+import { colorFor, everyoneLabel, lastFirstName, tripsForPeople, type Person, type Profile, type Trip } from '../lib/types';
 import { PeoplePicker, sharingSummary } from './PeoplePicker';
 import { TripForm } from './TripForm';
 import { TripItPanel } from './TripItPanel';
@@ -58,7 +58,7 @@ export function TripsView({ me, trips, people, profiles, directory, onChanged }:
           {rows.map((t) => (
             <tr key={t.id}>
               {showNames && (
-                <td><i className="dot" style={{ background: colorFor(t.user_id) }} aria-hidden="true" /> {displayName(people.get(t.user_id))}</td>
+                <td><i className="dot" style={{ background: colorFor(t.user_id) }} aria-hidden="true" /> {lastFirstName(people.get(t.user_id))}</td>
               )}
               <td>{t.event_name || <span className="muted">—</span>}{t.notes && <div className="muted small">{t.notes}</div>}
                 {t.from_calendar && <div className="muted small">From an Outlook invite</div>}

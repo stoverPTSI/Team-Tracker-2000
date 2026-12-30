@@ -4,7 +4,7 @@ import { geocode } from '../lib/geocode';
 import { stillMatches, suggestionsEnabled, type Place } from '../lib/suggest';
 import { formatRange, rangesOverlap, todayISO } from '../lib/dates';
 import { US_STATES } from '../lib/states';
-import { displayName, type Person, type Profile, type Sharing, type Trip } from '../lib/types';
+import { byLastName, lastFirstName, type Person, type Profile, type Sharing, type Trip } from '../lib/types';
 import { SharePicker } from './PeoplePicker';
 import { PlaceInput } from './PlaceInput';
 
@@ -135,8 +135,8 @@ export function TripForm({ me, profiles, directory, allTrips, existing, onClose,
             <label className="field">
               <span>Employee</span>
               <select value={userId} onChange={(e) => setUserId(e.target.value)}>
-                {[...profiles].sort((a, b) => displayName(a).localeCompare(displayName(b))).map((p) => (
-                  <option key={p.id} value={p.id}>{displayName(p)}</option>
+                {[...profiles].sort(byLastName).map((p) => (
+                  <option key={p.id} value={p.id}>{lastFirstName(p)}</option>
                 ))}
               </select>
             </label>
