@@ -75,6 +75,18 @@ export function tripsForPeople<T extends Pick<Trip, 'user_id'>>(trips: T[], ids:
   return ids.length === 0 ? trips : trips.filter((t) => ids.includes(t.user_id));
 }
 
+export type TripSort = 'name' | 'date';
+
+/** By last name (each person's trips in date order), or by start date (same-day trips in name order). */
+export function sortTrips<T extends Pick<Trip, 'user_id' | 'start_date'>>(trips: T[], people: Map<string, Person>, by: TripSort): T[] {
+  const byDate = (a: T, b: T) => a.start_date.localeCompare(b.start_date);
+  const byName = (a: T, b: T) => {
+    const [p, q] = [people.get(a.user_id), people.get(b.user_id)];
+    return p && q ? byLastName(p, q) : Number(!p) - Number(!q);
+  };
+  return [...trips].sort((a, b) => (by === 'date' ? byDate(a, b) || byName(a, b) : byName(a, b) || byDate(a, b)));
+}
+
 /** What to call "all the trips this person can see". */
 export function everyoneLabel(role: Role, trips: Trip[]): string {
   if (role === 'admin') return 'Everyone';

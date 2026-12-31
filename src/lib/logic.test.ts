@@ -3,7 +3,7 @@ import { isValidEmail, isValidPassword, passwordProblems } from './password';
 import { addDaysISO, formatRange, rangesOverlap, todayISO, tripsInWindow } from './dates';
 import { geocode } from './geocode';
 import { stillMatches, suggest, toPlace } from './suggest';
-import { byLastName, colorFor, initials, lastFirstName, tripsForPeople, type Profile } from './types';
+import { byLastName, colorFor, initials, lastFirstName, sortTrips, tripsForPeople, type Profile } from './types';
 
 describe('password rules', () => {
   it('accepts 8+ chars with lower, upper and number; special chars optional', () => {
@@ -128,6 +128,14 @@ describe('people helpers', () => {
   it('sorts by last name, then first', () => {
     const sorted = [person('Adam', 'Zorn'), person('Zoe', 'Smith'), person('Al', 'Smithson'), person('Bob', 'Smith'), person('Yan', 'Abel')].sort(byLastName);
     expect(sorted.map((x) => x.full_name)).toEqual(['Yan Abel', 'Bob Smith', 'Zoe Smith', 'Al Smithson', 'Adam Zorn']);
+  });
+  it('sorts trips by name or by start date, using the other to break ties', () => {
+    const people = new Map([['z', person('Adam', 'Zorn')], ['a', person('Yan', 'Abel')]]);
+    const trips = [['gone', '2027-01-01'], ['z', '2027-01-05'], ['a', '2027-01-09'], ['z', '2027-01-02'], ['a', '2027-01-05']].map(([user_id, start_date]) => ({ user_id, start_date }));
+    const order = (by: 'name' | 'date') => sortTrips(trips, people, by).map((t) => t.user_id + t.start_date.slice(-1)).join(' ');
+    expect(order('name')).toBe('a5 a9 z2 z5 gone1');
+    expect(order('date')).toBe('gone1 z2 a5 z5 a9');
+    expect(trips[0].user_id).toBe('gone');
   });
   it('filters trips to the ticked people, or everyone when no one is ticked', () => {
     const trips = ['a', 'b', 'c', 'a'].map((user_id) => ({ user_id }));

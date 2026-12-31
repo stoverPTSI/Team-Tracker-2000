@@ -43,15 +43,18 @@ function pinIcon(person: Person | undefined, userId: string): L.DivIcon {
 
 interface Props {
   trips: Trip[];
+  listed: Trip[]; // the same trips, in the order shown beside the map
   people: Map<string, Person>;
   focusTripId: string | null;
 }
 
-export function TripMap({ trips, people, focusTripId }: Props) {
+export function TripMap({ trips, listed, people, focusTripId }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const clusterRef = useRef<ClusterGroup | null>(null);
   const markersRef = useRef(new Map<string, L.Marker>());
+  const orderRef = useRef(new Map<string, number>());
+  orderRef.current = new Map(listed.map((t, i) => [t.id, i]));
 
   useEffect(() => {
     if (!el.current) return;
@@ -74,8 +77,8 @@ export function TripMap({ trips, people, focusTripId }: Props) {
       const group = e.propagatedFrom as L.Marker & { getAllChildMarkers(): L.Marker[] };
       const rows = group
         .getAllChildMarkers()
-        .map((m) => m.options as { ttSummary?: string; ttOrder?: number })
-        .sort((a, b) => (a.ttOrder ?? 0) - (b.ttOrder ?? 0)) // same order as the list beside the map
+        .map((m) => m.options as { ttSummary?: string; ttId?: string })
+        .sort((a, b) => (orderRef.current.get(a.ttId ?? '') ?? 0) - (orderRef.current.get(b.ttId ?? '') ?? 0)) // same order as the list beside the map
         .map((o) => o.ttSummary ?? '');
       const shown = rows.slice(0, 10).join('');
       const more = rows.length > 10 ? `<div class="tt-tip-more">+${rows.length - 10} more. Zoom in to see all.</div>` : '';
@@ -107,7 +110,7 @@ export function TripMap({ trips, people, focusTripId }: Props) {
     map.invalidateSize();
     cluster.clearLayers();
     markersRef.current.clear();
-    const markers = trips.map((t, order) => {
+    const markers = trips.map((t) => {
       const person = people.get(t.user_id);
       const summary = `<div class="tt-tip-row"><i style="background:${colorFor(t.user_id)}"></i><b>${esc(lastFirstName(person))}</b> ${esc(locationLabel(t))} · ${esc(formatRange(t.start_date, t.end_date))}</div>`;
       const m = L.marker([t.latitude, t.longitude], {
@@ -115,7 +118,7 @@ export function TripMap({ trips, people, focusTripId }: Props) {
         title: `${lastFirstName(person)}: ${locationLabel(t)}`,
         alt: lastFirstName(person),
         ttSummary: summary,
-        ttOrder: order,
+        ttId: t.id,
       } as L.MarkerOptions);
       m.bindTooltip(tooltipHtml(t, person), { direction: 'top', className: 'tt-tooltip' });
       m.on('click', () => m.openTooltip()); // touch screens have no hover

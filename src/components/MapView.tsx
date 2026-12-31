@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { addDaysISO, formatDate, formatRange, todayISO, tripsInWindow } from '../lib/dates';
-import { byLastName, colorFor, everyoneLabel, lastFirstName, tripsForPeople, type Person, type Profile, type Trip } from '../lib/types';
+import { colorFor, everyoneLabel, lastFirstName, sortTrips, tripsForPeople, type Person, type Profile, type Trip, type TripSort } from '../lib/types';
 import { PeoplePicker } from './PeoplePicker';
 import { TripMap } from './TripMap';
 
@@ -17,18 +17,15 @@ export function MapView({ me, trips, people }: Props) {
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(addDaysISO(today, 30));
   const [selected, setSelected] = useState<string[]>([]); // empty = everyone
+  const [sortBy, setSortBy] = useState<TripSort>('name');
   const [focus, setFocus] = useState<string | null>(null);
 
   const windowFrom = mode === 'day' ? day : from;
   const windowTo = mode === 'day' ? day : to < from ? from : to;
 
-  const visible = useMemo(() => {
-    const filtered = tripsForPeople(tripsInWindow(trips, windowFrom, windowTo), selected);
-    return [...filtered].sort((a, b) => {
-      const [p, q] = [people.get(a.user_id), people.get(b.user_id)];
-      return (p && q ? byLastName(p, q) : Number(!p) - Number(!q)) || a.start_date.localeCompare(b.start_date);
-    });
-  }, [trips, windowFrom, windowTo, selected, people]);
+  // The map gets the unsorted trips, so changing the sort doesn't redraw it and lose the user's zoom.
+  const visible = useMemo(() => tripsForPeople(tripsInWindow(trips, windowFrom, windowTo), selected), [trips, windowFrom, windowTo, selected]);
+  const listed = useMemo(() => sortTrips(visible, people, sortBy), [visible, people, sortBy]);
 
   const travelers = new Set(visible.map((t) => t.user_id)).size;
   const windowLabel = mode === 'day' ? formatDate(day) : formatRange(windowFrom, windowTo);
@@ -73,18 +70,25 @@ export function MapView({ me, trips, people }: Props) {
 
       <div className="map-layout">
         <div className="card map-card">
-          <TripMap trips={visible} people={people} focusTripId={focus} />
+          <TripMap trips={visible} listed={listed} people={people} focusTripId={focus} />
         </div>
         <aside className="card list-card" aria-live="polite">
           <div className="overline">{windowLabel}</div>
           <h2 className="list-title">
             {travelers} {travelers === 1 ? 'person' : 'people'} traveling
           </h2>
+          {visible.length > 1 && (
+            <fieldset className="sort-by">
+              <legend>Sort by</legend>
+              <label className="radio"><input type="radio" name="trip-sort" checked={sortBy === 'name'} onChange={() => setSortBy('name')} /> Name</label>
+              <label className="radio"><input type="radio" name="trip-sort" checked={sortBy === 'date'} onChange={() => setSortBy('date')} /> Start date</label>
+            </fieldset>
+          )}
           {visible.length === 0 ? (
             <p className="muted">No trips in this window.</p>
           ) : (
             <ul className="trip-list">
-              {visible.map((t) => (
+              {listed.map((t) => (
                 <li key={t.id}>
                   <button className="trip-row" onClick={() => setFocus(t.id === focus ? null : t.id)} aria-pressed={focus === t.id}>
                     <i className="dot" style={{ background: colorFor(t.user_id) }} aria-hidden="true" />
