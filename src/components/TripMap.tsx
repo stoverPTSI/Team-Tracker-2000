@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import * as L from 'leaflet';
 import { MarkerClusterGroup } from 'leaflet.markercluster';
-import { colorFor, initials, lastFirstName, type Person, type Trip } from '../lib/types';
+import { ADDRESS_LABELS, colorFor, initials, lastFirstName, type DefaultLocation, type Person, type Trip } from '../lib/types';
 import { formatRange } from '../lib/dates';
 
 // leaflet.markercluster v2 ships types written against Leaflet 2; describe the parts we use against Leaflet 1.9.
@@ -18,7 +18,11 @@ function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
 
-export function locationLabel(t: Trip): string {
+export function locationPinId(l: DefaultLocation): string {
+  return `default:${l.user_id}`;
+}
+
+export function locationLabel(t: Pick<Trip, 'city' | 'state'>): string {
   return `${t.city}, ${t.state}`;
 }
 
@@ -31,10 +35,19 @@ function tooltipHtml(t: Trip, person: Person | undefined): string {
   </div>`;
 }
 
-function pinIcon(person: Person | undefined, userId: string): L.DivIcon {
+function idleTooltipHtml(l: DefaultLocation, person: Person | undefined): string {
+  return `<div class="tt-tip">
+    <div class="tt-tip-name">${esc(lastFirstName(person))}</div>
+    <div class="tt-tip-event">${ADDRESS_LABELS[l.kind]}${l.kind === 'home' ? ' (approximate)' : ''}</div>
+    <div class="tt-tip-loc">${esc(l.address ? `${l.address}, ` : '')}${esc(locationLabel(l))}</div>
+    <div class="tt-tip-dates">Not traveling</div>
+  </div>`;
+}
+
+function pinIcon(person: Person | undefined, userId: string, idle = false): L.DivIcon {
   return L.divIcon({
     className: 'tt-pin-wrap',
-    html: `<div class="tt-pin" style="--pin:${colorFor(userId)}"><span>${esc(initials(person))}</span></div>`,
+    html: `<div class="tt-pin${idle ? ' tt-pin-idle' : ''}" style="--pin:${colorFor(userId)}"><span>${esc(initials(person))}</span></div>`,
     iconSize: [32, 42],
     iconAnchor: [16, 42],
     tooltipAnchor: [0, -38],
@@ -44,17 +57,18 @@ function pinIcon(person: Person | undefined, userId: string): L.DivIcon {
 interface Props {
   trips: Trip[];
   listed: Trip[]; // the same trips, in the order shown beside the map
+  idle: DefaultLocation[]; // people with no trip, at their home or office
   people: Map<string, Person>;
   focusTripId: string | null;
 }
 
-export function TripMap({ trips, listed, people, focusTripId }: Props) {
+export function TripMap({ trips, listed, idle, people, focusTripId }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const clusterRef = useRef<ClusterGroup | null>(null);
   const markersRef = useRef(new Map<string, L.Marker>());
   const orderRef = useRef(new Map<string, number>());
-  orderRef.current = new Map(listed.map((t, i) => [t.id, i]));
+  orderRef.current = new Map([...listed.map((t) => t.id), ...idle.map(locationPinId)].map((id, i) => [id, i]));
 
   useEffect(() => {
     if (!el.current) return;
@@ -125,13 +139,28 @@ export function TripMap({ trips, listed, people, focusTripId }: Props) {
       markersRef.current.set(t.id, m);
       return m;
     });
+    for (const l of idle) {
+      const person = people.get(l.user_id);
+      const id = locationPinId(l);
+      const m = L.marker([l.latitude, l.longitude], {
+        icon: pinIcon(person, l.user_id, true),
+        title: `${lastFirstName(person)}: ${ADDRESS_LABELS[l.kind]}, ${locationLabel(l)}`,
+        alt: lastFirstName(person),
+        ttSummary: `<div class="tt-tip-row"><i style="background:${colorFor(l.user_id)}"></i><b>${esc(lastFirstName(person))}</b> ${esc(locationLabel(l))} · ${ADDRESS_LABELS[l.kind]}</div>`,
+        ttId: id,
+      } as L.MarkerOptions);
+      m.bindTooltip(idleTooltipHtml(l, person), { direction: 'top', className: 'tt-tooltip' });
+      m.on('click', () => m.openTooltip());
+      markersRef.current.set(id, m);
+      markers.push(m);
+    }
     cluster.addLayers(markers);
     if (markers.length > 0) {
       map.fitBounds(L.latLngBounds(markers.map((m) => m.getLatLng())).pad(0.25), { maxZoom: 7 });
     } else {
       map.fitBounds(LOWER_48);
     }
-  }, [trips, people]);
+  }, [trips, idle, people]);
 
   useEffect(() => {
     if (!focusTripId) return;

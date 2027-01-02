@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { callAdminFunction, siteUrl, supabase } from '../lib/supabase';
 import { formatRange, todayISO } from '../lib/dates';
 import { isValidEmail, isValidPassword } from '../lib/password';
-import { byLastName, colorFor, displayName, lastFirstName, ROLE_LABELS, type Profile, type Role, type Trip } from '../lib/types';
+import { ADDRESS_LABELS, byLastName, colorFor, displayName, lastFirstName, ROLE_LABELS, type DefaultLocation, type Profile, type Role, type Trip } from '../lib/types';
 import { PasswordChecklist } from './PasswordChecklist';
 
 interface Props {
@@ -10,10 +10,12 @@ interface Props {
   trips: Trip[];
   profiles: Profile[];
   people: Map<string, Profile>;
+  locations: DefaultLocation[];
+  onAddresses: (p: Profile) => void;
   onChanged: () => void;
 }
 
-export function PeopleView({ me, trips, profiles, people, onChanged }: Props) {
+export function PeopleView({ me, trips, profiles, people, locations, onAddresses, onChanged }: Props) {
   const isAdmin = me.role === 'admin';
   const today = todayISO();
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -28,7 +30,9 @@ export function PeopleView({ me, trips, profiles, people, onChanged }: Props) {
 
   function whereNow(id: string) {
     const t = trips.find((x) => x.user_id === id && x.start_date <= today && x.end_date >= today);
-    return t ? `${t.city}, ${t.state}` : null;
+    if (t) return `${t.city}, ${t.state}`;
+    const l = locations.find((x) => x.user_id === id);
+    return <span className="muted">{l ? `${ADDRESS_LABELS[l.kind]}: ${l.city}, ${l.state}` : 'Not traveling'}</span>;
   }
   function nextTrip(id: string) {
     return trips.filter((x) => x.user_id === id && x.start_date > today).sort((a, b) => a.start_date.localeCompare(b.start_date))[0];
@@ -122,7 +126,7 @@ export function PeopleView({ me, trips, profiles, people, onChanged }: Props) {
                       </td>
                       {isAdmin && <td><span className={`role-chip role-${p.role}`}>{ROLE_LABELS[p.role]}</span></td>}
                       {isAdmin && <td>{p.supervisor_id ? lastFirstName(people.get(p.supervisor_id)) : <span className="muted">—</span>}</td>}
-                      <td>{whereNow(p.id) ?? <span className="muted">Not traveling</span>}</td>
+                      <td>{whereNow(p.id)}</td>
                       <td>
                         {(() => {
                           const n = nextTrip(p.id);
@@ -132,6 +136,7 @@ export function PeopleView({ me, trips, profiles, people, onChanged }: Props) {
                       {isAdmin && (
                         <td className="actions">
                           <button className="btn btn-secondary btn-sm" onClick={() => setEditingId(p.id)}>Edit</button>
+                          <button className="btn btn-secondary btn-sm" onClick={() => onAddresses(p)}>Addresses</button>
                           <button className="btn btn-secondary btn-sm" onClick={() => sendPasswordEmail(p)} title="Email a link to set a new password">Reset password</button>
                           {p.id !== me.id && <button className="btn btn-danger-ghost btn-sm" onClick={() => remove(p)}>Delete</button>}
                         </td>

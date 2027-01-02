@@ -212,6 +212,8 @@ details[open] > summary.card-title { margin-bottom: 12px; }
 .sort-by legend { float: left; padding: 0; font-size: 13px; color: var(--color-neutral-600); }
 .sort-by .radio { gap: 6px; font-size: 14px; }
 .sort-by input { margin: 0; }
+.idle-title { margin: 14px 0 4px; padding-top: 14px; border-top: 1px solid var(--color-neutral-200); font-size: 15px; }
+.dot-idle { background: var(--color-white); border: 2px solid; }
 .trip-list { list-style: none; margin: 0; padding: 0; }
 .trip-row { width: 100%; display: flex; gap: 10px; align-items: flex-start; text-align: left; background: none; border: 0; border-radius: var(--radius-md); padding: 10px 8px; cursor: pointer; font-family: var(--font-family); }
 .trip-row:hover, .trip-row[aria-pressed="true"] { background: var(--color-neutral-100); }
@@ -229,6 +231,8 @@ details[open] > summary.card-title { margin-bottom: 12px; }
   display: grid; place-items: center; margin-top: 2px;
 }
 .tt-pin span { transform: rotate(45deg); color: var(--color-white); font: 700 11px var(--font-family); letter-spacing: 0.02em; }
+.tt-pin-idle { background: var(--color-white); border-color: var(--pin); }
+.tt-pin-idle span { color: var(--pin); }
 .tt-cluster { background: var(--color-navy); color: var(--color-white); border-radius: 50%; border: 3px solid var(--color-gold); display: grid !important; place-items: center; font: 700 14px var(--font-family); box-shadow: var(--shadow-md); }
 .leaflet-tooltip { font-family: var(--font-family); border-radius: var(--radius-md); border: 1px solid var(--color-neutral-200); box-shadow: var(--shadow-lg); padding: 10px 12px; color: var(--color-neutral-900); }
 .tt-tip { line-height: 1.4; width: max-content; max-width: 280px; white-space: normal; }
@@ -248,6 +252,13 @@ details[open] > summary.card-title { margin-bottom: 12px; }
 .modal-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--color-neutral-200); }
 .modal-body { padding: 20px; overflow-y: auto; }
 .modal-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--color-neutral-200); background: var(--color-neutral-100); }
+
+/* Home and office addresses */
+.address-block { margin-bottom: 8px; padding-bottom: 4px; border-bottom: 1px solid var(--color-neutral-200); }
+.address-head { display: flex; justify-content: space-between; align-items: center; margin: 10px 0 8px; }
+.address-head h3 { margin: 0; font-size: 16px; }
+.radio-row { display: flex; flex-wrap: wrap; gap: 2px 18px; }
+.radio:has(input:disabled) { color: var(--color-neutral-600); cursor: default; }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 960px) {

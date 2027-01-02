@@ -3,7 +3,7 @@ import { isValidEmail, isValidPassword, passwordProblems } from './password';
 import { addDaysISO, formatRange, rangesOverlap, todayISO, tripsInWindow } from './dates';
 import { geocode } from './geocode';
 import { stillMatches, suggest, toPlace } from './suggest';
-import { byLastName, colorFor, initials, lastFirstName, sortTrips, tripsForPeople, type Profile } from './types';
+import { byLastName, colorFor, initials, lastFirstName, notTraveling, sortTrips, tripsForPeople, type DefaultLocation, type Profile } from './types';
 
 describe('password rules', () => {
   it('accepts 8+ chars with lower, upper and number; special chars optional', () => {
@@ -136,6 +136,13 @@ describe('people helpers', () => {
     expect(order('name')).toBe('a5 a9 z2 z5 gone1');
     expect(order('date')).toBe('gone1 z2 a5 z5 a9');
     expect(trips[0].user_id).toBe('gone');
+  });
+  it('shows default locations only for people without a trip, by last name', () => {
+    const people = new Map([['z', person('Adam', 'Zorn')], ['a', person('Yan', 'Abel')], ['m', person('Bo', 'Moss')]]);
+    const at = (user_id: string) => ({ user_id, kind: 'home', city: 'Trenton', state: 'NJ' }) as DefaultLocation;
+    const ids = (trips: { user_id: string }[]) => notTraveling([at('z'), at('m'), at('a'), at('gone')], trips, people).map((l) => l.user_id);
+    expect(ids([])).toEqual(['a', 'm', 'z']);
+    expect(ids([{ user_id: 'm' }])).toEqual(['a', 'z']);
   });
   it('filters trips to the ticked people, or everyone when no one is ticked', () => {
     const trips = ['a', 'b', 'c', 'a'].map((user_id) => ({ user_id }));

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { clearAuthParamsFromUrl, initialAuthError, initialAuthType, isConfigured, supabase } from './lib/supabase';
-import type { Person, Profile, Trip } from './lib/types';
+import type { DefaultLocation, Person, Profile, Trip } from './lib/types';
 import { AuthShell } from './components/AuthShell';
 import { Login } from './components/Login';
 import { SetPassword } from './components/SetPassword';
@@ -10,6 +10,7 @@ import { MapView } from './components/MapView';
 import { TripsView } from './components/TripsView';
 import { CalendarSetup } from './components/CalendarPanel';
 import { PeopleView } from './components/PeopleView';
+import { AddressesForm } from './components/AddressesForm';
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -63,18 +64,21 @@ function Main({ session }: { session: Session }) {
   const [trips, setTrips] = useState<Trip[]>([]);
   const [shared, setShared] = useState<Trip[]>([]); // teammates' trips shared with me
   const [directory, setDirectory] = useState<Person[]>([]);
+  const [locations, setLocations] = useState<DefaultLocation[]>([]);
+  const [addressesOf, setAddressesOf] = useState<Profile | null>(null); // whose addresses are open
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<View>('map');
 
   const load = useCallback(async () => {
-    const [p, t, s, d] = await Promise.all([
+    const [p, t, s, d, l] = await Promise.all([
       supabase.from('profiles').select('*').order('full_name'),
       supabase.from('trips').select('*, trip_shares(user_id)').order('start_date'),
       supabase.rpc('shared_trips'),
       supabase.rpc('team_directory'),
+      supabase.rpc('default_locations'),
     ]);
-    const failed = p.error ?? t.error ?? s.error ?? d.error;
+    const failed = p.error ?? t.error ?? s.error ?? d.error ?? l.error;
     if (failed) {
       setError(failed.message);
     } else {
@@ -82,6 +86,7 @@ function Main({ session }: { session: Session }) {
       setTrips(t.data as Trip[]);
       setShared((s.data as Trip[]).map((x) => ({ ...x, address: null, postal_code: null, notes: null, share_all: false, trip_shares: [], from_calendar: false, from_teammate: true })));
       setDirectory(d.data as Person[]);
+      setLocations(l.data as DefaultLocation[]);
       setError(null);
     }
     setLoading(false);
@@ -113,15 +118,27 @@ function Main({ session }: { session: Session }) {
 
   return (
     <div className="app">
-      <Header me={me} view={view} onView={setView} />
+      <Header me={me} view={view} onView={setView} onAddresses={() => setAddressesOf(me)} />
       <main className="content">
         {error && <div className="alert alert-error" role="alert">{error}</div>}
-        {view === 'map' && <MapView me={me} trips={allTrips} people={allPeople} />}
+        {view === 'map' && <MapView me={me} trips={allTrips} people={allPeople} locations={locations} />}
         {view === 'trips' && <TripsView me={me} trips={allTrips} people={allPeople} profiles={profiles} directory={directory} onChanged={load} />}
-        {view === 'people' && <PeopleView me={me} trips={trips} profiles={profiles} people={people} onChanged={load} />}
+        {view === 'people' && <PeopleView me={me} trips={trips} profiles={profiles} people={people} locations={locations} onAddresses={setAddressesOf} onChanged={load} />}
         {view === 'people' && me.role === 'admin' && <CalendarSetup />}
       </main>
-      <footer className="footer">ProTech Skills Institute · Team Tracker</footer>
+      {addressesOf && (
+        <AddressesForm
+          key={addressesOf.id}
+          person={addressesOf}
+          isSelf={addressesOf.id === me.id}
+          onClose={() => setAddressesOf(null)}
+          onSaved={() => {
+            setAddressesOf(null);
+            load();
+          }}
+        />
+      )}
+      <footer className="footer">ProTech Skills Institute · Team Tracker {__APP_VERSION__}</footer>
     </div>
   );
 }

@@ -9,6 +9,7 @@ A ProTech Skills Institute (PTSI) web app for tracking where team members are tr
 - **Map:** each trip is a pin, colored per person and labeled with their initials. Hover over a pin to see who it is, the event, the location and the dates. Pins that are close together group into a numbered circle; hover over it to list everyone in the group.
 - **Date filter:** pick a single date ("who's out on March 4?") or a date range. The panel next to the map lists everyone traveling in that window, sorted by name or by start date; click a row to zoom to their pin.
 - **People filter:** on the Map and Trips screens, supervisors and admins can tick any combination of people, or switch to everyone or just themselves.
+- **Home and office (optional):** everyone can save a home and an office address (**My addresses**, at the top of every screen) and pick one as their default location. When they have no trip in the dates shown, the map puts an outlined pin there and the panel lists them as not traveling. Admins can edit anyone's from the **Users** screen. Only the person and admins can read the full addresses; a supervisor sees the chosen default, with a home shown as the city and an approximate pin.
 - **Trips:** add, edit and delete trips. Required: city, state, start date, end date. Optional: event name, street address, ZIP, notes. The app warns you when a new trip overlaps one you already entered.
 - **Sharing:** trips are private to the person, their supervisor and admins unless the person shares them. In the trip form, **Share with** lets them pick teammates or everyone. Teammates see the name, event, city, dates and an approximate pin, never the street address or notes.
 - **TripIt import (optional):** on the Trips screen, each person can connect their own TripIt calendar link, then choose **Add** or **Skip** for each trip found. Added trips follow later changes in TripIt (checked daily, or with **Sync now**). A trip canceled in TripIt is flagged, never deleted. Trips not yet added are visible only to that person, not to supervisors or admins.
@@ -30,8 +31,8 @@ A ProTech Skills Institute (PTSI) web app for tracking where team members are tr
 |---|---|
 | Front end | React + TypeScript + Vite, hosted on GitHub Pages |
 | Map | Leaflet with OpenStreetMap tiles and leaflet.markercluster |
-| Address suggestions | Geoapify autocomplete in the trip form (optional; free plan, 3,000 lookups a day) |
-| Address lookup | OpenStreetMap Nominatim, one lookup per saved trip when no suggestion was picked |
+| Address suggestions | Geoapify autocomplete in the trip and address forms (optional; free plan, 3,000 lookups a day) |
+| Address lookup | OpenStreetMap Nominatim, one lookup per saved trip or address when no suggestion was picked |
 | Imported trips | Built-in list of US cities from the Census Bureau's Gazetteer (rebuild with `scripts/build-places.mjs`), plus the Census geocoder for street addresses. The free OpenStreetMap services refuse requests from Supabase's servers |
 | Logins and database | Supabase (Postgres, Auth, Edge Functions) |
 | Access control | Postgres row-level security, in `supabase/migrations` |
@@ -68,6 +69,10 @@ npm test
 ```
 
 Vite can't handle a `#` anywhere in the folder path, so work from a path without one (for example `C:\dev\Team-Tracker-2000`).
+
+## Releases
+
+The release number is `version` in `package.json`, and the site shows it at the bottom of every screen. Everything before home and office addresses is 0.89.
 
 ## Project layout
 

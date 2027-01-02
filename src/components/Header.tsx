@@ -3,7 +3,7 @@ import { displayName, ROLE_LABELS, type Profile } from '../lib/types';
 
 export type View = 'map' | 'trips' | 'people';
 
-export function Header({ me, view, onView }: { me: Profile; view: View; onView: (v: View) => void }) {
+export function Header({ me, view, onView, onAddresses }: { me: Profile; view: View; onView: (v: View) => void; onAddresses: () => void }) {
   const tabs: { id: View; label: string }[] = [
     { id: 'map', label: 'Map' },
     { id: 'trips', label: 'Trips' },
@@ -31,6 +31,7 @@ export function Header({ me, view, onView }: { me: Profile; view: View; onView: 
             <span className="user-name">{displayName(me)}</span>
             <span className={`role-chip role-${me.role}`}>{ROLE_LABELS[me.role]}</span>
           </div>
+          <button className="btn btn-ghost-light btn-sm" onClick={onAddresses}>My addresses</button>
           <button className="btn btn-ghost-light btn-sm" onClick={() => supabase.auth.signOut()}>Sign out</button>
         </div>
       </div>

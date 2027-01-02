@@ -42,6 +42,25 @@ export interface Trip {
   from_teammate?: boolean;
 }
 
+export type AddressKind = 'home' | 'office';
+export const ADDRESS_LABELS: Record<AddressKind, string> = { home: 'Home', office: 'Office' };
+
+/** A full address. Only the person and admins can read these. */
+export interface SavedAddress {
+  user_id: string;
+  kind: AddressKind;
+  address: string | null;
+  city: string;
+  state: string;
+  postal_code: string | null;
+  latitude: number;
+  longitude: number;
+  is_default: boolean;
+}
+
+/** Where to show someone who has no trip. A home comes without its street address and with a rough pin. */
+export type DefaultLocation = Pick<SavedAddress, 'user_id' | 'kind' | 'address' | 'city' | 'state' | 'latitude' | 'longitude'>;
+
 export const ROLE_LABELS: Record<Role, string> = {
   user: 'User',
   supervisor: 'Supervisor',
@@ -73,6 +92,14 @@ export function initials(p: Pick<Person, 'full_name' | 'email'> | undefined): st
 /** Trips belonging to the ticked people. No one ticked means everyone. */
 export function tripsForPeople<T extends Pick<Trip, 'user_id'>>(trips: T[], ids: string[]): T[] {
   return ids.length === 0 ? trips : trips.filter((t) => ids.includes(t.user_id));
+}
+
+/** Default locations of the people who have none of these trips, by last name. */
+export function notTraveling(locations: DefaultLocation[], trips: Pick<Trip, 'user_id'>[], people: Map<string, Person>): DefaultLocation[] {
+  const away = new Set(trips.map((t) => t.user_id));
+  return locations
+    .filter((l) => !away.has(l.user_id) && people.has(l.user_id))
+    .sort((a, b) => byLastName(people.get(a.user_id)!, people.get(b.user_id)!));
 }
 
 export type TripSort = 'name' | 'date';

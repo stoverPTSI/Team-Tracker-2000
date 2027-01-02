@@ -1,16 +1,17 @@
 import { useMemo, useState } from 'react';
 import { addDaysISO, formatDate, formatRange, todayISO, tripsInWindow } from '../lib/dates';
-import { colorFor, everyoneLabel, lastFirstName, sortTrips, tripsForPeople, type Person, type Profile, type Trip, type TripSort } from '../lib/types';
+import { ADDRESS_LABELS, colorFor, everyoneLabel, lastFirstName, notTraveling, sortTrips, tripsForPeople, type DefaultLocation, type Person, type Profile, type Trip, type TripSort } from '../lib/types';
 import { PeoplePicker } from './PeoplePicker';
-import { TripMap } from './TripMap';
+import { locationPinId, TripMap } from './TripMap';
 
 interface Props {
   me: Profile;
   trips: Trip[];
   people: Map<string, Person>;
+  locations: DefaultLocation[];
 }
 
-export function MapView({ me, trips, people }: Props) {
+export function MapView({ me, trips, people, locations }: Props) {
   const today = todayISO();
   const [mode, setMode] = useState<'day' | 'range'>('range');
   const [day, setDay] = useState(today);
@@ -26,6 +27,8 @@ export function MapView({ me, trips, people }: Props) {
   // The map gets the unsorted trips, so changing the sort doesn't redraw it and lose the user's zoom.
   const visible = useMemo(() => tripsForPeople(tripsInWindow(trips, windowFrom, windowTo), selected), [trips, windowFrom, windowTo, selected]);
   const listed = useMemo(() => sortTrips(visible, people, sortBy), [visible, people, sortBy]);
+
+  const idle = useMemo(() => tripsForPeople(notTraveling(locations, visible, people), selected), [locations, visible, people, selected]);
 
   const travelers = new Set(visible.map((t) => t.user_id)).size;
   const windowLabel = mode === 'day' ? formatDate(day) : formatRange(windowFrom, windowTo);
@@ -70,7 +73,7 @@ export function MapView({ me, trips, people }: Props) {
 
       <div className="map-layout">
         <div className="card map-card">
-          <TripMap trips={visible} listed={listed} people={people} focusTripId={focus} />
+          <TripMap trips={visible} listed={listed} idle={idle} people={people} focusTripId={focus} />
         </div>
         <aside className="card list-card" aria-live="polite">
           <div className="overline">{windowLabel}</div>
@@ -101,6 +104,27 @@ export function MapView({ me, trips, people }: Props) {
                 </li>
               ))}
             </ul>
+          )}
+          {idle.length > 0 && (
+            <>
+              <h3 className="idle-title">{idle.length} not traveling</h3>
+              <ul className="trip-list">
+                {idle.map((l) => {
+                  const id = locationPinId(l);
+                  return (
+                    <li key={id}>
+                      <button className="trip-row" onClick={() => setFocus(id === focus ? null : id)} aria-pressed={focus === id}>
+                        <i className="dot dot-idle" style={{ borderColor: colorFor(l.user_id) }} aria-hidden="true" />
+                        <span className="trip-row-main">
+                          <span className="trip-row-name">{lastFirstName(people.get(l.user_id))}</span>
+                          <span className="trip-row-sub">{ADDRESS_LABELS[l.kind]} · {l.city}, {l.state}</span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
           )}
         </aside>
       </div>
